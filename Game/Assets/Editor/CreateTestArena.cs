@@ -6,6 +6,7 @@ using UnityEngine.SceneManagement;
 public static class CreateTestArena
 {
     private const string ScenePath = "Assets/Scenes/TestArena.unity";
+    private const string MaterialFolder = "Assets/Materials";
 
     [MenuItem("Tools/DoAn2/Create TestArena")]
     private static void Create()
@@ -23,6 +24,8 @@ public static class CreateTestArena
         CreateCube("Obstacle_Wall", new Vector3(6f, 1f, 10f), new Vector3(4f, 2f, 1f));
         CreateCube("Jump_Step", new Vector3(-2f, 0.25f, 4f), new Vector3(2f, 0.5f, 2f));
         CreateCube("Jump_Step_Top", new Vector3(-2f, 0.75f, 6f), new Vector3(2f, 0.5f, 2f));
+
+        CreateGrappleTestCases();
 
         GameObject lightObject = new GameObject("Directional Light", typeof(Light));
         Light light = lightObject.GetComponent<Light>();
@@ -45,11 +48,63 @@ public static class CreateTestArena
         cameraObject.transform.localRotation = Quaternion.identity;
         CameraController cameraController = cameraObject.AddComponent<CameraController>();
         cameraController.PlayerBody = player.transform;
+        GrappleSystem grappleSystem = player.AddComponent<GrappleSystem>();
+        grappleSystem.PlayerCamera = cameraObject.GetComponent<Camera>();
 
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene, ScenePath);
         AssetDatabase.SaveAssets();
         EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+    }
+
+    private static void CreateGrappleTestCases()
+    {
+        if (!AssetDatabase.IsValidFolder(MaterialFolder))
+        {
+            AssetDatabase.CreateFolder("Assets", "Materials");
+        }
+
+        Material allowedMaterial = GetOrCreateAnchorMaterial("GrappleAnchor_Allowed.mat", new Color(0.1f, 1f, 0.2f));
+        Material disallowedMaterial = GetOrCreateAnchorMaterial("GrappleAnchor_Disallowed.mat", new Color(1f, 0.15f, 0.8f));
+
+        CreateCube("Grapple_Pillar", new Vector3(-8f, 3f, 15f), new Vector3(4f, 6f, 4f)).isStatic = true;
+        CreateAnchor("GrappleAnchor_HighPillar", new Vector3(-6f, 6.6f, 15f), true, allowedMaterial);
+        CreateAnchor("GrappleAnchor_MediumOpen", new Vector3(0f, 2f, 12f), true, allowedMaterial);
+        CreateAnchor("GrappleAnchor_OutOfRange", new Vector3(7f, 2f, 32f), true, allowedMaterial);
+
+        CreateCube("Grapple_BlockingWall", new Vector3(-7f, 1.5f, 9f), new Vector3(5f, 3f, 1f)).isStatic = true;
+        CreateAnchor("GrappleAnchor_BehindWall", new Vector3(-7f, 2f, 14f), true, allowedMaterial);
+        CreateAnchor("GrappleAnchor_Disallowed", new Vector3(12f, 2f, 8f), false, disallowedMaterial);
+    }
+
+    private static GameObject CreateAnchor(string objectName, Vector3 position, bool allowGrapple, Material material)
+    {
+        GameObject anchorObject = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        anchorObject.name = objectName;
+        anchorObject.transform.position = position;
+        anchorObject.transform.localScale = Vector3.one * 0.8f;
+        anchorObject.isStatic = true;
+        anchorObject.GetComponent<Renderer>().sharedMaterial = material;
+        anchorObject.AddComponent<GrappleAnchor>().ConfigureForTest(allowGrapple);
+        return anchorObject;
+    }
+
+    private static Material GetOrCreateAnchorMaterial(string fileName, Color color)
+    {
+        string path = MaterialFolder + "/" + fileName;
+        Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (material == null)
+        {
+            Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+            if (shader == null) shader = Shader.Find("Standard");
+            material = new Material(shader);
+            material.name = fileName.Replace(".mat", string.Empty);
+            AssetDatabase.CreateAsset(material, path);
+        }
+
+        material.color = color;
+        EditorUtility.SetDirty(material);
+        return material;
     }
 
     private static GameObject CreateCube(string objectName, Vector3 position, Vector3 scale)

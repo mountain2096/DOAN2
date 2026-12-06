@@ -13,6 +13,7 @@ public sealed class PlayerMovement : MonoBehaviour
     private CharacterController characterController;
     private IInputProvider inputProvider;
     private float verticalVelocity;
+    private bool grappleControlActive;
 
     private void Awake()
     {
@@ -28,6 +29,11 @@ public sealed class PlayerMovement : MonoBehaviour
 
     private void Update()
     {
+        if (grappleControlActive)
+        {
+            return;
+        }
+
         bool grounded = characterController.isGrounded;
         if (grounded && verticalVelocity < 0f)
         {
@@ -46,5 +52,31 @@ public sealed class PlayerMovement : MonoBehaviour
         verticalVelocity += gravity * Time.deltaTime;
         Vector3 velocity = planarMovement + Vector3.up * verticalVelocity;
         characterController.Move(velocity * Time.deltaTime);
+    }
+
+    public bool BeginGrappleControl()
+    {
+        if (grappleControlActive || !enabled)
+        {
+            return false;
+        }
+
+        grappleControlActive = true;
+        verticalVelocity = 0f;
+        return true;
+    }
+
+    public void MoveByGrapple(Vector3 displacement)
+    {
+        if (grappleControlActive && characterController != null)
+        {
+            characterController.Move(displacement);
+        }
+    }
+
+    public void EndGrappleControl()
+    {
+        grappleControlActive = false;
+        verticalVelocity = 0f;
     }
 }
