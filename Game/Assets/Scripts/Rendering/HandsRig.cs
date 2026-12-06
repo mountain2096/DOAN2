@@ -10,12 +10,14 @@ public sealed class HandsRig : MonoBehaviour
     [SerializeField] private Transform leftHandSlot;
     [SerializeField] private Transform rightHandSlot;
 
-    // PROVISIONAL V3 offsets: close to camera and low in view to avoid wall clipping and screen clutter.
+    // PROVISIONAL offsets/scales, tuned for the 640x360 first-person view.
     [Header("Slot Offsets (PROVISIONAL)")]
-    [SerializeField] private Vector3 leftSlotOffset = new Vector3(-0.18f, -0.15f, 0.32f);
-    [SerializeField] private Vector3 leftSlotRotation = new Vector3(6f, 12f, -4f);
-    [SerializeField] private Vector3 rightSlotOffset = new Vector3(0.18f, -0.15f, 0.32f);
-    [SerializeField] private Vector3 rightSlotRotation = new Vector3(6f, -12f, 4f);
+    [SerializeField] private Vector3 leftSlotOffset = new Vector3(-0.33f, -0.17f, 0.8f);
+    [SerializeField] private Vector3 leftSlotRotation = new Vector3(0f, 22f, -8f);
+    [SerializeField] private Vector3 leftSlotScale = new Vector3(2.8f, 2.8f, 2.8f);
+    [SerializeField] private Vector3 rightSlotOffset = new Vector3(0.33f, -0.17f, 0.8f);
+    [SerializeField] private Vector3 rightSlotRotation = new Vector3(0f, -22f, 8f);
+    [SerializeField] private Vector3 rightSlotScale = new Vector3(2.8f, 2.8f, 2.8f);
 
     [Header("Idle Bob (PROVISIONAL)")]
     [SerializeField] private float bobAmplitude = 0.005f;
@@ -86,12 +88,14 @@ public sealed class HandsRig : MonoBehaviour
         {
             leftHandSlot.localPosition = leftSlotOffset + sharedOffset + currentLeftRecoil;
             leftHandSlot.localRotation = Quaternion.Euler(leftSlotRotation);
+            leftHandSlot.localScale = leftSlotScale;
         }
 
         if (rightHandSlot != null)
         {
             rightHandSlot.localPosition = rightSlotOffset + sharedOffset;
             rightHandSlot.localRotation = Quaternion.Euler(rightSlotRotation);
+            rightHandSlot.localScale = rightSlotScale;
         }
     }
 
@@ -125,12 +129,14 @@ public sealed class HandsRig : MonoBehaviour
         {
             leftHandSlot.localPosition = leftSlotOffset;
             leftHandSlot.localRotation = Quaternion.Euler(leftSlotRotation);
+            leftHandSlot.localScale = leftSlotScale;
         }
 
         if (rightHandSlot != null)
         {
             rightHandSlot.localPosition = rightSlotOffset;
             rightHandSlot.localRotation = Quaternion.Euler(rightSlotRotation);
+            rightHandSlot.localScale = rightSlotScale;
         }
     }
 }

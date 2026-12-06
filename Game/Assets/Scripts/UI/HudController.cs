@@ -320,6 +320,7 @@ public sealed class HudController : MonoBehaviour
         scaler.referenceResolution = new Vector2(640f, 360f);
         scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
         scaler.matchWidthOrHeight = 0.5f;
+        hudCanvas.pixelPerfect = true;
 
         RectTransform root = canvasGo.GetComponent<RectTransform>();
 
@@ -356,13 +357,19 @@ public sealed class HudController : MonoBehaviour
         // 6. Level-up Choice Panel (center, hidden by default)
         RectTransform upgRt = CreateBorderedPanel(root, "UpgradePanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, upgradePanelSize, PanelDark);
         upgradePanel = upgRt.parent.gameObject;
-        Text header = CreateText(upgRt, "UpgradeHeader", "LEVEL UP - CHOOSE 1 (KEYS 1 / 2 / 3)", 11, TextAnchor.UpperCenter, ExpFillColor, new Vector2(0f, -8f));
-        header.rectTransform.anchorMin = new Vector2(0f, 1f);
-        header.rectTransform.anchorMax = new Vector2(1f, 1f);
-        header.rectTransform.sizeDelta = new Vector2(0f, 20f);
+        Text header = CreateText(upgRt, "UpgradeHeader", "LEVEL UP - CHOOSE 1 (KEYS 1 / 2 / 3)", 11, TextAnchor.MiddleCenter, ExpFillColor);
+        RectTransform headerRt = header.rectTransform;
+        headerRt.anchorMin = new Vector2(0f, 1f);
+        headerRt.anchorMax = new Vector2(1f, 1f);
+        headerRt.pivot = new Vector2(0.5f, 1f);
+        headerRt.anchoredPosition = new Vector2(0f, -6f);
+        headerRt.sizeDelta = new Vector2(-16f, 18f);
+        header.horizontalOverflow = HorizontalWrapMode.Overflow;
+        header.verticalOverflow = VerticalWrapMode.Overflow;
 
         float cardHeight = 42f;
-        float startY = -32f;
+        float rowGap = 5f;
+        float startY = -29f;
         for (int i = 0; i < 3; i++)
         {
             RectTransform card = CreateBorderedPanel(
@@ -370,13 +377,30 @@ public sealed class HudController : MonoBehaviour
                 $"UpgradeCard_{i + 1}",
                 new Vector2(0.5f, 1f),
                 new Vector2(0.5f, 1f),
-                new Vector2(0f, startY - i * (cardHeight + 6f)),
+                new Vector2(0f, startY - i * (cardHeight + rowGap)),
                 new Vector2(upgradePanelSize.x - 16f, cardHeight),
                 PanelMid);
             upgradeCards[i] = card.gameObject;
 
-            upgradeTitles[i] = CreateText(card, "Title", string.Empty, 10, TextAnchor.UpperLeft, ExpFillColor, new Vector2(6f, -4f));
-            upgradeDescriptions[i] = CreateText(card, "Desc", string.Empty, 9, TextAnchor.LowerLeft, TextColor, new Vector2(6f, 4f));
+            upgradeTitles[i] = CreateText(card, "Title", string.Empty, 10, TextAnchor.MiddleLeft, ExpFillColor);
+            RectTransform titleRt = upgradeTitles[i].rectTransform;
+            titleRt.anchorMin = new Vector2(0f, 1f);
+            titleRt.anchorMax = new Vector2(1f, 1f);
+            titleRt.pivot = new Vector2(0.5f, 1f);
+            titleRt.anchoredPosition = new Vector2(0f, -3f);
+            titleRt.sizeDelta = new Vector2(-12f, 17f);
+            upgradeTitles[i].horizontalOverflow = HorizontalWrapMode.Overflow;
+            upgradeTitles[i].verticalOverflow = VerticalWrapMode.Truncate;
+
+            upgradeDescriptions[i] = CreateText(card, "Desc", string.Empty, 9, TextAnchor.MiddleLeft, TextColor);
+            RectTransform descRt = upgradeDescriptions[i].rectTransform;
+            descRt.anchorMin = Vector2.zero;
+            descRt.anchorMax = Vector2.one;
+            descRt.pivot = new Vector2(0.5f, 0f);
+            descRt.offsetMin = new Vector2(6f, 3f);
+            descRt.offsetMax = new Vector2(-6f, -22f);
+            upgradeDescriptions[i].horizontalOverflow = HorizontalWrapMode.Wrap;
+            upgradeDescriptions[i].verticalOverflow = VerticalWrapMode.Truncate;
         }
 
         upgradePanel.SetActive(false);

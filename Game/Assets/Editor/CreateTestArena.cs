@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using DoAn2.Visual;
+using DoAn2.Visual.Editor;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -127,25 +129,55 @@ public static class CreateTestArena
         rigObject.transform.SetParent(cameraTransform, false);
         HandsRig handsRig = rigObject.AddComponent<HandsRig>();
 
+        EnsureVoxelVisualsBuilt();
+
         GameObject leftSlot = new GameObject("LeftHandSlot");
         leftSlot.transform.SetParent(rigObject.transform, false);
         handsRig.LeftHandSlot = leftSlot.transform;
-
-        GameObject leftPlaceholder = new GameObject("Placeholder_LeftGauntlet");
-        leftPlaceholder.transform.SetParent(leftSlot.transform, false);
-        CreateHandCube("GauntletBody", leftPlaceholder.transform, Vector3.zero, new Vector3(0.06f, 0.055f, 0.11f), leftStoneDarkMat);
-        CreateHandCube("GauntletCuff", leftPlaceholder.transform, new Vector3(0f, -0.005f, -0.045f), new Vector3(0.068f, 0.062f, 0.04f), leftStoneLightMat);
-        CreateHandCube("GauntletChannel", leftPlaceholder.transform, new Vector3(0f, 0.03f, 0.01f), new Vector3(0.022f, 0.012f, 0.085f), leftTealMat);
+        AttachVisualChild(leftSlot.transform, VoxelModelBuilder.LeftHandPrefabPath, "LeftHand", Vector3.zero);
 
         GameObject rightSlot = new GameObject("RightHandSlot");
         rightSlot.transform.SetParent(rigObject.transform, false);
         handsRig.RightHandSlot = rightSlot.transform;
+        AttachVisualChild(rightSlot.transform, VoxelModelBuilder.RightHandPrefabPath, "RightHand", Vector3.zero);
+    }
 
-        GameObject rightPlaceholder = new GameObject("Placeholder_RightEnergyHand");
-        rightPlaceholder.transform.SetParent(rightSlot.transform, false);
-        CreateHandCube("HandPalm", rightPlaceholder.transform, Vector3.zero, new Vector3(0.055f, 0.045f, 0.095f), rightDarkMat);
-        CreateHandCube("HandKnuckles", rightPlaceholder.transform, new Vector3(0f, 0.005f, 0.055f), new Vector3(0.052f, 0.035f, 0.03f), rightDarkMat);
-        CreateHandCube("HandCircuit", rightPlaceholder.transform, new Vector3(-0.01f, 0.025f, 0.01f), new Vector3(0.014f, 0.008f, 0.075f), rightCyanMat);
+    private static void EnsureVoxelVisualsBuilt()
+    {
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(VoxelModelBuilder.EnemyGolemPrefabPath) == null ||
+            AssetDatabase.LoadAssetAtPath<GameObject>(VoxelModelBuilder.ExpCrystalPrefabPath) == null ||
+            AssetDatabase.LoadAssetAtPath<GameObject>(VoxelModelBuilder.LeftHandPrefabPath) == null ||
+            AssetDatabase.LoadAssetAtPath<GameObject>(VoxelModelBuilder.RightHandPrefabPath) == null)
+        {
+            VoxelModelBuilder.BuildAll();
+        }
+    }
+
+    private static GameObject AttachVisualChild(Transform parent, string prefabPath, string childName, Vector3 localPosition)
+    {
+        for (int i = parent.childCount - 1; i >= 0; i--)
+        {
+            Object.DestroyImmediate(parent.GetChild(i).gameObject);
+        }
+
+        GameObject visualPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+        if (visualPrefab == null)
+        {
+            return null;
+        }
+
+        GameObject instance = (GameObject)PrefabUtility.InstantiatePrefab(visualPrefab, parent);
+        instance.name = childName;
+        instance.transform.localPosition = localPosition;
+        instance.transform.localRotation = Quaternion.identity;
+        instance.transform.localScale = Vector3.one;
+
+        foreach (Collider col in instance.GetComponentsInChildren<Collider>(true))
+        {
+            Object.DestroyImmediate(col);
+        }
+
+        return instance;
     }
 
     private static void CreateHandCube(string name, Transform parent, Vector3 localPos, Vector3 localScale, Material material)
@@ -220,11 +252,18 @@ public static class CreateTestArena
             AssetDatabase.CreateFolder("Assets", "Prefabs");
         }
 
-        Material enemyMaterial = GetOrCreateAnchorMaterial("EnemyPlaceholder.mat", new Color(0.85f, 0.2f, 0.2f));
+        EnsureVoxelVisualsBuilt();
 
         GameObject tempEnemy = GameObject.CreatePrimitive(PrimitiveType.Capsule);
         tempEnemy.name = "EnemyPlaceholder";
-        tempEnemy.GetComponent<Renderer>().sharedMaterial = enemyMaterial;
+        Object.DestroyImmediate(tempEnemy.GetComponent<MeshRenderer>());
+        Object.DestroyImmediate(tempEnemy.GetComponent<MeshFilter>());
+
+        GameObject golemVisual = AttachVisualChild(tempEnemy.transform, VoxelModelBuilder.EnemyGolemPrefabPath, "EnemyGolem", new Vector3(0f, -1f, 0f));
+        if (golemVisual != null)
+        {
+            golemVisual.AddComponent<EnemyGolemBob>();
+        }
 
         Rigidbody rb = tempEnemy.AddComponent<Rigidbody>();
         rb.useGravity = true;
@@ -250,18 +289,21 @@ public static class CreateTestArena
             AssetDatabase.CreateFolder("Assets", "Prefabs");
         }
 
-        Material orbMaterial = GetOrCreateAnchorMaterial("ExpOrb.mat", new Color(0.2f, 0.9f, 1f));
+        EnsureVoxelVisualsBuilt();
 
         GameObject tempOrb = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         tempOrb.name = "ExpOrb";
-        tempOrb.transform.localScale = Vector3.one * 0.35f;
-        tempOrb.GetComponent<Renderer>().sharedMaterial = orbMaterial;
+        Object.DestroyImmediate(tempOrb.GetComponent<MeshRenderer>());
+        Object.DestroyImmediate(tempOrb.GetComponent<MeshFilter>());
 
         SphereCollider collider = tempOrb.GetComponent<SphereCollider>();
         if (collider != null)
         {
             collider.isTrigger = true;
+            collider.radius = 0.175f;
         }
+
+        AttachVisualChild(tempOrb.transform, VoxelModelBuilder.ExpCrystalPrefabPath, "ExpCrystal", Vector3.zero);
 
         tempOrb.AddComponent<ExpOrb>();
 
