@@ -58,4 +58,15 @@ public sealed class Health : MonoBehaviour
         maxHealth += amount;
         currentHealth = Mathf.Min(currentHealth + amount, maxHealth);
     }
+
+    public void SetMaxHealth(float newMaxHealth, bool healToFull = false)
+    {
+        if (IsDead)
+        {
+            return;
+        }
+
+        maxHealth = Mathf.Max(0.01f, newMaxHealth);
+        currentHealth = healToFull ? maxHealth : Mathf.Min(currentHealth, maxHealth);
+    }
 }

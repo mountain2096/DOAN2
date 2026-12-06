@@ -10,6 +10,8 @@ public static class CreateTestArena
     private const string MaterialFolder = "Assets/Materials";
     private const string PrefabFolder = "Assets/Prefabs";
     private const string UpgradeDataFolder = "Assets/Data/Upgrades";
+    private const string WaveDataFolder = "Assets/Data/Waves";
+    private const string TestWaveConfigPath = WaveDataFolder + "/TestWaveConfig.asset";
     private const string EnemyPrefabPath = PrefabFolder + "/EnemyPlaceholder.prefab";
     private const string ExpOrbPrefabPath = PrefabFolder + "/ExpOrb.prefab";
 
@@ -67,6 +69,11 @@ public static class CreateTestArena
         ExpOrb expOrbPrefab = CreateOrUpdateExpOrbPrefab();
         GameObject enemyPrefab = CreateOrUpdateEnemyPrefab(expOrbPrefab);
         CreateCombatTestCases(enemyPrefab);
+
+        WaveConfig waveConfig = CreateOrUpdateTestWaveConfig(enemyPrefab.GetComponent<EnemyController>());
+        GameObject waveManagerObject = new GameObject("WaveManager");
+        WaveManager waveManager = waveManagerObject.AddComponent<WaveManager>();
+        waveManager.Configure(waveConfig, player.transform, playerHealth);
 
         DebugCombatTools debugCombat = player.AddComponent<DebugCombatTools>();
         debugCombat.PlayerCamera = cameraObject.GetComponent<Camera>();
@@ -249,6 +256,58 @@ public static class CreateTestArena
         Health health = dummy.AddComponent<Health>();
         health.MaxHealth = 100f;
         dummy.AddComponent<TargetDummy>();
+    }
+
+    private static WaveConfig CreateOrUpdateTestWaveConfig(EnemyController enemyPrefab)
+    {
+        if (!AssetDatabase.IsValidFolder("Assets/Data"))
+        {
+            AssetDatabase.CreateFolder("Assets", "Data");
+        }
+        if (!AssetDatabase.IsValidFolder(WaveDataFolder))
+        {
+            AssetDatabase.CreateFolder("Assets/Data", "Waves");
+        }
+
+        WaveConfig config = AssetDatabase.LoadAssetAtPath<WaveConfig>(TestWaveConfigPath);
+        if (config == null)
+        {
+            config = ScriptableObject.CreateInstance<WaveConfig>();
+            AssetDatabase.CreateAsset(config, TestWaveConfigPath);
+        }
+
+        // PROVISIONAL TEST values; GDD 8.2 leaves difficulty curve and counts TBD.
+        List<WaveDefinition> waves = new List<WaveDefinition>
+        {
+            new WaveDefinition(
+                "TEST Wave 1",
+                new List<SpawnGroup> { new SpawnGroup(enemyPrefab, 5, 0f, 1.0f) },
+                5f, 1.0f, 1.0f, 1.0f),
+            new WaveDefinition(
+                "TEST Wave 2",
+                new List<SpawnGroup> { new SpawnGroup(enemyPrefab, 8, 0f, 0.9f) },
+                5f, 1.1f, 1.0f, 1.0f),
+            new WaveDefinition(
+                "TEST Wave 3",
+                new List<SpawnGroup>
+                {
+                    new SpawnGroup(enemyPrefab, 6, 0f, 0.8f),
+                    new SpawnGroup(enemyPrefab, 6, 5f, 0.8f)
+                },
+                5f, 1.25f, 1.1f, 1.05f),
+            new WaveDefinition(
+                "TEST Wave 4",
+                new List<SpawnGroup> { new SpawnGroup(enemyPrefab, 16, 0f, 0.7f) },
+                5f, 1.4f, 1.2f, 1.1f),
+            new WaveDefinition(
+                "TEST Wave 5",
+                new List<SpawnGroup> { new SpawnGroup(enemyPrefab, 20, 0f, 0.6f) },
+                5f, 1.6f, 1.3f, 1.15f)
+        };
+
+        config.SetWaves(waves);
+        EditorUtility.SetDirty(config);
+        return config;
     }
 
     private static GameObject CreateCube(string objectName, Vector3 position, Vector3 scale)

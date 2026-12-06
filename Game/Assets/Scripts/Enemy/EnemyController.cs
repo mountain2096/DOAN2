@@ -99,6 +99,22 @@ public sealed class EnemyController : MonoBehaviour
         }
     }
 
+    public void ApplyScaling(float healthMultiplier = 1f, float damageMultiplier = 1f, float moveSpeedMultiplier = 1f)
+    {
+        if (health == null)
+        {
+            health = GetComponent<Health>();
+        }
+
+        if (health != null)
+        {
+            health.SetMaxHealth(health.MaxHealth * Mathf.Max(0.01f, healthMultiplier), true);
+        }
+
+        contactDamage *= Mathf.Max(0f, damageMultiplier);
+        moveSpeed *= Mathf.Max(0f, moveSpeedMultiplier);
+    }
+
     private void HandleDied(DamageInfo info)
     {
         Destroy(gameObject);

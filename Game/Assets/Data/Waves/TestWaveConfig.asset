@@ -1,0 +1,69 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 153075e3ed4ebff4a9bd6cb98d4e8dfe, type: 3}
+  m_Name: TestWaveConfig
+  m_EditorClassIdentifier: Assembly-CSharp::WaveConfig
+  waves:
+  - waveName: TEST Wave 1
+    spawnGroups:
+    - enemyPrefab: {fileID: 3397697315672286126, guid: 6c3ed6ab51cd78840b0586339fe0aed4, type: 3}
+      count: 5
+      startDelay: 0
+      spawnInterval: 1
+    intermissionSeconds: 5
+    enemyHealthMultiplier: 1
+    enemyDamageMultiplier: 1
+    enemyMoveSpeedMultiplier: 1
+  - waveName: TEST Wave 2
+    spawnGroups:
+    - enemyPrefab: {fileID: 3397697315672286126, guid: 6c3ed6ab51cd78840b0586339fe0aed4, type: 3}
+      count: 8
+      startDelay: 0
+      spawnInterval: 0.9
+    intermissionSeconds: 5
+    enemyHealthMultiplier: 1.1
+    enemyDamageMultiplier: 1
+    enemyMoveSpeedMultiplier: 1
+  - waveName: TEST Wave 3
+    spawnGroups:
+    - enemyPrefab: {fileID: 3397697315672286126, guid: 6c3ed6ab51cd78840b0586339fe0aed4, type: 3}
+      count: 6
+      startDelay: 0
+      spawnInterval: 0.8
+    - enemyPrefab: {fileID: 3397697315672286126, guid: 6c3ed6ab51cd78840b0586339fe0aed4, type: 3}
+      count: 6
+      startDelay: 5
+      spawnInterval: 0.8
+    intermissionSeconds: 5
+    enemyHealthMultiplier: 1.25
+    enemyDamageMultiplier: 1.1
+    enemyMoveSpeedMultiplier: 1.05
+  - waveName: TEST Wave 4
+    spawnGroups:
+    - enemyPrefab: {fileID: 3397697315672286126, guid: 6c3ed6ab51cd78840b0586339fe0aed4, type: 3}
+      count: 16
+      startDelay: 0
+      spawnInterval: 0.7
+    intermissionSeconds: 5
+    enemyHealthMultiplier: 1.4
+    enemyDamageMultiplier: 1.2
+    enemyMoveSpeedMultiplier: 1.1
+  - waveName: TEST Wave 5
+    spawnGroups:
+    - enemyPrefab: {fileID: 3397697315672286126, guid: 6c3ed6ab51cd78840b0586339fe0aed4, type: 3}
+      count: 20
+      startDelay: 0
+      spawnInterval: 0.6
+    intermissionSeconds: 5
+    enemyHealthMultiplier: 1.6
+    enemyDamageMultiplier: 1.3
+    enemyMoveSpeedMultiplier: 1.15

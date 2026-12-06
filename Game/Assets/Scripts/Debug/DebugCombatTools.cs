@@ -17,6 +17,7 @@ public sealed class DebugCombatTools : MonoBehaviour
     [SerializeField] private float debugExp = 15f;
     [SerializeField] private Camera playerCamera;
     [SerializeField] private GameObject enemyPrefab;
+    [SerializeField] private WaveManager waveManager;
 
     private Health playerHealth;
     private ExperienceSystem playerExp;
@@ -43,6 +44,10 @@ public sealed class DebugCombatTools : MonoBehaviour
         if (playerCamera == null)
         {
             playerCamera = GetComponentInChildren<Camera>();
+        }
+        if (waveManager == null)
+        {
+            waveManager = FindFirstObjectByType<WaveManager>();
         }
     }
 
@@ -84,6 +89,16 @@ public sealed class DebugCombatTools : MonoBehaviour
         if (keyboard.gKey.wasPressedThisFrame && playerExp != null)
         {
             playerExp.AddExp(debugExp);
+        }
+
+        if (keyboard.nKey.wasPressedThisFrame && waveManager != null)
+        {
+            waveManager.DebugSkipOrStart();
+        }
+
+        if (keyboard.kKey.wasPressedThisFrame && waveManager != null)
+        {
+            waveManager.DebugKillActiveWaveEnemies();
         }
     }
 
@@ -143,14 +158,25 @@ public sealed class DebugCombatTools : MonoBehaviour
 
     private void OnGUI()
     {
-        GUI.Box(new Rect(10f, 10f, 340f, 115f), "Debug Combat (PROVISIONAL)");
-        GUI.Label(new Rect(20f, 32f, 320f, 20f), $"Player HP: {playerHealth.CurrentHealth:0.##} / {playerHealth.MaxHealth:0.##} (Dead: {playerHealth.IsDead})");
-        GUI.Label(new Rect(20f, 52f, 320f, 20f), $"Last Damage: {lastDamageSummary}");
+        GUI.Box(new Rect(10f, 10f, 410f, 138f), "Debug Combat (PROVISIONAL)");
+        GUI.Label(new Rect(20f, 32f, 390f, 20f), $"Player HP: {playerHealth.CurrentHealth:0.##} / {playerHealth.MaxHealth:0.##} (Dead: {playerHealth.IsDead})");
+        GUI.Label(new Rect(20f, 52f, 390f, 20f), $"Last Damage: {lastDamageSummary}");
 
         string levelText = playerLevel != null && playerExp != null
             ? $"Level: {playerLevel.Level}  |  EXP: {playerExp.CurrentExp:0.##} / {playerLevel.ExpToNext:0.##}"
             : "Level/EXP: N/A";
-        GUI.Label(new Rect(20f, 72f, 320f, 20f), levelText);
-        GUI.Label(new Rect(20f, 92f, 320f, 20f), "Keys: [F] Hitscan  [H] Self-Dmg  [T] Enemy  [G] +EXP");
+        GUI.Label(new Rect(20f, 72f, 390f, 20f), levelText);
+
+        string waveText = "Wave: N/A";
+        if (waveManager != null)
+        {
+            int waveNumber = waveManager.CurrentWaveIndex >= 0 ? waveManager.CurrentWaveIndex + 1 : 0;
+            string intermissionText = waveManager.State == WaveState.Intermission
+                ? $"  |  Next: {waveManager.IntermissionRemaining:0.0}s"
+                : string.Empty;
+            waveText = $"Wave: {waveManager.State} ({waveNumber}/{waveManager.TotalWaves})  |  Alive: {waveManager.AliveEnemyCount}  |  Left: {waveManager.RemainingToSpawnCount}{intermissionText}";
+        }
+        GUI.Label(new Rect(20f, 92f, 390f, 20f), waveText);
+        GUI.Label(new Rect(20f, 112f, 390f, 20f), "Keys: [F] Hitscan  [H] Self-Dmg  [T] Enemy  [G] +EXP  [N] Skip  [K] Kill Wave");
     }
 }
