@@ -55,6 +55,7 @@ public static class CreateTestArena
         cameraObject.transform.localRotation = Quaternion.identity;
         CameraController cameraController = cameraObject.AddComponent<CameraController>();
         cameraController.PlayerBody = player.transform;
+        cameraObject.AddComponent<PixelRenderController>();
         GrappleSystem grappleSystem = player.AddComponent<GrappleSystem>();
         grappleSystem.PlayerCamera = cameraObject.GetComponent<Camera>();
 

@@ -22,6 +22,14 @@ public sealed class DebugCombatTools : MonoBehaviour
     private Health playerHealth;
     private ExperienceSystem playerExp;
     private LevelSystem playerLevel;
+    private PixelRenderController pixelRenderController;
+    private int resolutionPresetIndex = 1;
+    private static readonly Vector2Int[] ResolutionPresets =
+    {
+        new Vector2Int(320, 180),
+        new Vector2Int(480, 270),
+        new Vector2Int(640, 360)
+    };
     private string lastDamageSummary = "None";
 
     public Camera PlayerCamera
@@ -44,6 +52,10 @@ public sealed class DebugCombatTools : MonoBehaviour
         if (playerCamera == null)
         {
             playerCamera = GetComponentInChildren<Camera>();
+        }
+        if (playerCamera != null)
+        {
+            pixelRenderController = playerCamera.GetComponent<PixelRenderController>();
         }
         if (waveManager == null)
         {
@@ -99,6 +111,18 @@ public sealed class DebugCombatTools : MonoBehaviour
         if (keyboard.kKey.wasPressedThisFrame && waveManager != null)
         {
             waveManager.DebugKillActiveWaveEnemies();
+        }
+
+        if (keyboard.pKey.wasPressedThisFrame && pixelRenderController != null)
+        {
+            pixelRenderController.Enabled = !pixelRenderController.Enabled;
+        }
+
+        if (keyboard.oKey.wasPressedThisFrame && pixelRenderController != null)
+        {
+            resolutionPresetIndex = (resolutionPresetIndex + 1) % ResolutionPresets.Length;
+            Vector2Int preset = ResolutionPresets[resolutionPresetIndex];
+            pixelRenderController.SetResolution(preset.x, preset.y);
         }
     }
 
@@ -158,14 +182,14 @@ public sealed class DebugCombatTools : MonoBehaviour
 
     private void OnGUI()
     {
-        GUI.Box(new Rect(10f, 10f, 410f, 138f), "Debug Combat (PROVISIONAL)");
-        GUI.Label(new Rect(20f, 32f, 390f, 20f), $"Player HP: {playerHealth.CurrentHealth:0.##} / {playerHealth.MaxHealth:0.##} (Dead: {playerHealth.IsDead})");
-        GUI.Label(new Rect(20f, 52f, 390f, 20f), $"Last Damage: {lastDamageSummary}");
+        GUI.Box(new Rect(10f, 10f, 450f, 158f), "Debug Combat (PROVISIONAL)");
+        GUI.Label(new Rect(20f, 32f, 430f, 20f), $"Player HP: {playerHealth.CurrentHealth:0.##} / {playerHealth.MaxHealth:0.##} (Dead: {playerHealth.IsDead})");
+        GUI.Label(new Rect(20f, 52f, 430f, 20f), $"Last Damage: {lastDamageSummary}");
 
         string levelText = playerLevel != null && playerExp != null
             ? $"Level: {playerLevel.Level}  |  EXP: {playerExp.CurrentExp:0.##} / {playerLevel.ExpToNext:0.##}"
             : "Level/EXP: N/A";
-        GUI.Label(new Rect(20f, 72f, 390f, 20f), levelText);
+        GUI.Label(new Rect(20f, 72f, 430f, 20f), levelText);
 
         string waveText = "Wave: N/A";
         if (waveManager != null)
@@ -176,7 +200,12 @@ public sealed class DebugCombatTools : MonoBehaviour
                 : string.Empty;
             waveText = $"Wave: {waveManager.State} ({waveNumber}/{waveManager.TotalWaves})  |  Alive: {waveManager.AliveEnemyCount}  |  Left: {waveManager.RemainingToSpawnCount}{intermissionText}";
         }
-        GUI.Label(new Rect(20f, 92f, 390f, 20f), waveText);
-        GUI.Label(new Rect(20f, 112f, 390f, 20f), "Keys: [F] Hitscan  [H] Self-Dmg  [T] Enemy  [G] +EXP  [N] Skip  [K] Kill Wave");
+        GUI.Label(new Rect(20f, 92f, 430f, 20f), waveText);
+
+        string pixelText = pixelRenderController != null
+            ? $"Pixel Render: {(pixelRenderController.Enabled ? "ON" : "OFF")} ({pixelRenderController.InternalWidth}x{pixelRenderController.InternalHeight})"
+            : "Pixel Render: N/A";
+        GUI.Label(new Rect(20f, 112f, 430f, 20f), pixelText);
+        GUI.Label(new Rect(20f, 132f, 430f, 20f), "Keys: [F] Hitscan [H] Self-Dmg [T] Enemy [G] +EXP [N] Skip [K] Kill [P] Pixel [O] Res");
     }
 }
