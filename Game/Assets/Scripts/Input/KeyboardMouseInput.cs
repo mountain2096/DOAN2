@@ -12,6 +12,7 @@ public sealed class KeyboardMouseInput : MonoBehaviour, IInputProvider
     public Vector2 Look { get; private set; }
     public bool JumpPressed { get; private set; }
     public bool GrapplePressed { get; private set; }
+    public bool PrimaryFireHeld { get; private set; }
     public bool EscapePressed { get; private set; }
     public int UpgradeChoice { get; private set; }
 
@@ -21,6 +22,7 @@ public sealed class KeyboardMouseInput : MonoBehaviour, IInputProvider
         Look = Mouse.current != null ? Mouse.current.delta.ReadValue() : Vector2.zero;
         JumpPressed = Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame;
         GrapplePressed = Keyboard.current != null && Keyboard.current.qKey.wasPressedThisFrame;
+        PrimaryFireHeld = Mouse.current != null && Mouse.current.leftButton.isPressed;
         EscapePressed = Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame;
         UpgradeChoice = ReadUpgradeChoice();
     }

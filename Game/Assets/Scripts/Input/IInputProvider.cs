@@ -9,6 +9,7 @@ public interface IInputProvider
     Vector2 Look { get; }
     bool JumpPressed { get; }
     bool GrapplePressed { get; }
+    bool PrimaryFireHeld { get; }
 
     // Used by CameraController for cursor behavior while keeping device access
     // inside the input provider.

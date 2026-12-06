@@ -32,11 +32,22 @@ public sealed class HandsRig : MonoBehaviour
     [SerializeField] private Vector3 grappleRecoilOffset = new Vector3(0f, -0.015f, -0.04f);
     [SerializeField] private float grappleRecoilReturnSpeed = 10f;
 
+    [Header("Beam Firing Feedback (PROVISIONAL)")]
+    [SerializeField] private Vector3 beamRecoilOffset = new Vector3(0f, 0f, -0.018f);
+    [SerializeField] private float beamShakeAmplitude = 0.004f;
+    [SerializeField] private float beamShakeSpeed = 35f;
+
     private IInputProvider inputProvider;
+    private AbilitySystem abilitySystem;
     private float bobPhase;
     private Vector3 currentSway;
     private Vector3 currentLeftRecoil;
+    private bool isPrimaryFiring;
     private bool isVisible = true;
+    private Renderer[] rightHandRenderers;
+    private MaterialPropertyBlock veinPropertyBlock;
+    private Color firingGlowColor;
+    private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
 
     public Transform LeftHandSlot
     {
@@ -55,7 +66,72 @@ public sealed class HandsRig : MonoBehaviour
     private void Awake()
     {
         inputProvider = GetComponentInParent<IInputProvider>();
+        abilitySystem = GetComponentInParent<AbilitySystem>();
+        veinPropertyBlock = new MaterialPropertyBlock();
+        ColorUtility.TryParseHtmlString("#C8FFF4", out firingGlowColor);
+        if (rightHandSlot != null)
+        {
+            rightHandRenderers = rightHandSlot.GetComponentsInChildren<Renderer>(true);
+        }
         ApplyBaseTransforms();
+    }
+
+    private void OnEnable()
+    {
+        if (abilitySystem != null)
+        {
+            abilitySystem.OnPrimaryStarted += HandlePrimaryStarted;
+            abilitySystem.OnPrimaryStopped += HandlePrimaryStopped;
+            isPrimaryFiring = abilitySystem.IsFiring;
+        }
+    }
+
+    private void OnDisable()
+    {
+        if (abilitySystem != null)
+        {
+            abilitySystem.OnPrimaryStarted -= HandlePrimaryStarted;
+            abilitySystem.OnPrimaryStopped -= HandlePrimaryStopped;
+        }
+        isPrimaryFiring = false;
+        SetRightHandGlow(false);
+    }
+
+    private void HandlePrimaryStarted()
+    {
+        isPrimaryFiring = true;
+        SetRightHandGlow(true);
+    }
+
+    private void HandlePrimaryStopped()
+    {
+        isPrimaryFiring = false;
+        SetRightHandGlow(false);
+    }
+
+    private void SetRightHandGlow(bool active)
+    {
+        if (rightHandRenderers == null || veinPropertyBlock == null)
+        {
+            return;
+        }
+
+        if (active)
+        {
+            veinPropertyBlock.SetColor(EmissionColorId, firingGlowColor);
+        }
+        else
+        {
+            veinPropertyBlock.Clear();
+        }
+
+        for (int i = 0; i < rightHandRenderers.Length; i++)
+        {
+            if (rightHandRenderers[i] != null)
+            {
+                rightHandRenderers[i].SetPropertyBlock(veinPropertyBlock);
+            }
+        }
     }
 
     private void Update()
@@ -93,7 +169,15 @@ public sealed class HandsRig : MonoBehaviour
 
         if (rightHandSlot != null)
         {
-            rightHandSlot.localPosition = rightSlotOffset + sharedOffset;
+            Vector3 rightFiringOffset = Vector3.zero;
+            if (isPrimaryFiring)
+            {
+                float shakeX = Mathf.Sin(Time.time * beamShakeSpeed) * beamShakeAmplitude;
+                float shakeY = Mathf.Cos(Time.time * (beamShakeSpeed * 1.3f)) * beamShakeAmplitude;
+                rightFiringOffset = beamRecoilOffset + new Vector3(shakeX, shakeY, 0f);
+            }
+
+            rightHandSlot.localPosition = rightSlotOffset + sharedOffset + rightFiringOffset;
             rightHandSlot.localRotation = Quaternion.Euler(rightSlotRotation);
             rightHandSlot.localScale = rightSlotScale;
         }

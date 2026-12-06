@@ -4,9 +4,10 @@ using UnityEngine;
 public sealed class TargetDummy : MonoBehaviour
 {
     // PROVISIONAL test value; visual flash duration on hit.
-    [SerializeField] private float flashDuration = 0.15f;
-    // PROVISIONAL test value; flash color on hit.
-    [SerializeField] private Color flashColor = Color.red;
+    [SerializeField] private float flashDuration = 0.06f;
+    // PROVISIONAL test value; flash color on hit (#F2F4F8 white).
+    [SerializeField] private Color flashColor = new Color(0.949f, 0.957f, 0.973f, 1f);
+    [SerializeField] private bool logDamage;
 
     private Health health;
     private Renderer cachedRenderer;
@@ -64,7 +65,10 @@ public sealed class TargetDummy : MonoBehaviour
 
     private void HandleDamaged(DamageInfo info, float currentHealth)
     {
-        Debug.Log($"TargetDummy '{name}' took {info.amount} damage. Remaining HP: {currentHealth}", this);
+        if (logDamage)
+        {
+            Debug.Log($"TargetDummy '{name}' took {info.amount} damage. Remaining HP: {currentHealth}", this);
+        }
         flashTimer = flashDuration;
         SetColor(flashColor);
     }

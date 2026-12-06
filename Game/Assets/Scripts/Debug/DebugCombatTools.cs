@@ -9,8 +9,6 @@ public sealed class DebugCombatTools : MonoBehaviour
 {
     // PROVISIONAL test value; the GDD leaves damage values TBD.
     [SerializeField] private float debugDamage = 10f;
-    // PROVISIONAL test value; hitscan range for debug F key.
-    [SerializeField] private float debugRange = 50f;
     // PROVISIONAL test value; spawn ring radius for debug T key.
     [SerializeField] private float spawnRadius = 15f;
     // PROVISIONAL test value; EXP granted by debug G key.
@@ -93,11 +91,6 @@ public sealed class DebugCombatTools : MonoBehaviour
             showDebugGui = !showDebugGui;
         }
 
-        if (keyboard.fKey.wasPressedThisFrame)
-        {
-            FireDebugHitscan();
-        }
-
         if (keyboard.hKey.wasPressedThisFrame)
         {
             playerHealth.TakeDamage(new DamageInfo(debugDamage, gameObject));
@@ -139,33 +132,6 @@ public sealed class DebugCombatTools : MonoBehaviour
         if (keyboard.jKey.wasPressedThisFrame && handsRig != null)
         {
             handsRig.SetVisible(!handsRig.IsVisible);
-        }
-    }
-
-    private void FireDebugHitscan()
-    {
-        if (playerCamera == null)
-        {
-            return;
-        }
-
-        Ray ray = new Ray(playerCamera.transform.position, playerCamera.transform.forward);
-        RaycastHit[] hits = Physics.RaycastAll(ray, debugRange, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
-        Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
-
-        foreach (RaycastHit hit in hits)
-        {
-            if (hit.collider == null || hit.collider.transform == transform || hit.collider.transform.IsChildOf(transform))
-            {
-                continue;
-            }
-
-            Health targetHealth = hit.collider.GetComponentInParent<Health>();
-            if (targetHealth != null)
-            {
-                targetHealth.TakeDamage(new DamageInfo(debugDamage, gameObject));
-            }
-            return;
         }
     }
 
@@ -215,6 +181,6 @@ public sealed class DebugCombatTools : MonoBehaviour
             ? $"Hands (TEMP): {(handsRig.IsVisible ? "ON" : "OFF")}"
             : "Hands (TEMP): N/A";
         GUI.Label(new Rect(20f, 72f, 480f, 20f), handsText);
-        GUI.Label(new Rect(20f, 92f, 480f, 20f), "Keys: [F] Hitscan [H] Self-Dmg [T] Enemy [G] +EXP [N] Skip [K] Kill [P] Pixel [O] Res [J] Hands [F3] Debug");
+        GUI.Label(new Rect(20f, 92f, 480f, 20f), "Keys: [H] Self-Dmg [T] Enemy [G] +EXP [N] Skip [K] Kill [P] Pixel [O] Res [J] Hands [F3] Debug");
     }
 }

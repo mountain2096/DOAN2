@@ -58,9 +58,23 @@ public static class CreateTestArena
         CameraController cameraController = cameraObject.AddComponent<CameraController>();
         cameraController.PlayerBody = player.transform;
         cameraObject.AddComponent<PixelRenderController>();
-        CreateHandsRig(cameraObject.transform);
+        Transform rightHandMuzzle = CreateHandsRig(cameraObject.transform);
         GrappleSystem grappleSystem = player.AddComponent<GrappleSystem>();
         grappleSystem.PlayerCamera = cameraObject.GetComponent<Camera>();
+
+        EnergyBeamData beamData = GetOrCreateEnergyBeamData();
+        Material beamMaterial = GetOrCreateEnergyBeamMaterial();
+
+        EnergyBeamAbility beamAbility = player.AddComponent<EnergyBeamAbility>();
+        beamAbility.Data = beamData;
+
+        AbilitySystem abilitySystem = player.AddComponent<AbilitySystem>();
+        abilitySystem.PlayerCamera = cameraObject.GetComponent<Camera>();
+
+        EnergyBeamVisual beamVisual = player.AddComponent<EnergyBeamVisual>();
+        beamVisual.AbilitySystemRef = abilitySystem;
+        beamVisual.MuzzleTransform = rightHandMuzzle;
+        beamVisual.BeamMaterial = beamMaterial;
 
         Health playerHealth = player.AddComponent<Health>();
         playerHealth.MaxHealth = 100f;
@@ -106,7 +120,7 @@ public static class CreateTestArena
         EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
     }
 
-    private static void CreateHandsRig(Transform cameraTransform)
+    private static Transform CreateHandsRig(Transform cameraTransform)
     {
         if (!AssetDatabase.IsValidFolder(MaterialFolder))
         {
@@ -140,6 +154,67 @@ public static class CreateTestArena
         rightSlot.transform.SetParent(rigObject.transform, false);
         handsRig.RightHandSlot = rightSlot.transform;
         AttachVisualChild(rightSlot.transform, VoxelModelBuilder.RightHandPrefabPath, "RightHand", Vector3.zero);
+
+        GameObject rightMuzzle = new GameObject("RightHandMuzzle");
+        rightMuzzle.transform.SetParent(rightSlot.transform, false);
+        rightMuzzle.transform.localPosition = new Vector3(0f, 0.02f, 0.25f);
+        rightMuzzle.transform.localRotation = Quaternion.identity;
+        return rightMuzzle.transform;
+    }
+
+    private static EnergyBeamData GetOrCreateEnergyBeamData()
+    {
+        const string dataFolder = "Assets/Data";
+        const string abilitiesFolder = "Assets/Data/Abilities";
+        const string assetPath = "Assets/Data/Abilities/EnergyBeam.asset";
+
+        if (!AssetDatabase.IsValidFolder(dataFolder))
+        {
+            AssetDatabase.CreateFolder("Assets", "Data");
+        }
+        if (!AssetDatabase.IsValidFolder(abilitiesFolder))
+        {
+            AssetDatabase.CreateFolder(dataFolder, "Abilities");
+        }
+
+        EnergyBeamData existing = AssetDatabase.LoadAssetAtPath<EnergyBeamData>(assetPath);
+        if (existing != null)
+        {
+            return existing;
+        }
+
+        EnergyBeamData created = ScriptableObject.CreateInstance<EnergyBeamData>();
+        AssetDatabase.CreateAsset(created, assetPath);
+        return created;
+    }
+
+    private static Material GetOrCreateEnergyBeamMaterial()
+    {
+        if (!AssetDatabase.IsValidFolder(MaterialFolder))
+        {
+            AssetDatabase.CreateFolder("Assets", "Materials");
+        }
+
+        const string matPath = "Assets/Materials/EnergyBeam.mat";
+        Material existing = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+        if (existing != null)
+        {
+            return existing;
+        }
+
+        Shader shader = Shader.Find("Sprites/Default");
+        if (shader == null)
+        {
+            shader = Shader.Find("Unlit/Color");
+        }
+
+        Material created = new Material(shader);
+        if (ColorUtility.TryParseHtmlString("#4FE3D5", out Color cyan))
+        {
+            created.color = cyan;
+        }
+        AssetDatabase.CreateAsset(created, matPath);
+        return created;
     }
 
     private static void EnsureVoxelVisualsBuilt()
@@ -274,6 +349,7 @@ public static class CreateTestArena
         health.MaxHealth = 30f;
 
         tempEnemy.AddComponent<EnemyController>();
+        tempEnemy.AddComponent<HitFlash>();
         EnemyExpDrop expDrop = tempEnemy.AddComponent<EnemyExpDrop>();
         expDrop.ExpOrbPrefab = expOrbPrefab;
 
