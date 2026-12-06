@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -8,7 +9,9 @@ public static class CreateTestArena
     private const string ScenePath = "Assets/Scenes/TestArena.unity";
     private const string MaterialFolder = "Assets/Materials";
     private const string PrefabFolder = "Assets/Prefabs";
+    private const string UpgradeDataFolder = "Assets/Data/Upgrades";
     private const string EnemyPrefabPath = PrefabFolder + "/EnemyPlaceholder.prefab";
+    private const string ExpOrbPrefabPath = PrefabFolder + "/ExpOrb.prefab";
 
     [MenuItem("Tools/DoAn2/Create TestArena")]
     private static void Create()
@@ -56,7 +59,13 @@ public static class CreateTestArena
         Health playerHealth = player.AddComponent<Health>();
         playerHealth.MaxHealth = 100f;
 
-        GameObject enemyPrefab = CreateOrUpdateEnemyPrefab();
+        player.AddComponent<ExperienceSystem>();
+        player.AddComponent<LevelSystem>();
+        UpgradeSystem upgradeSystem = player.AddComponent<UpgradeSystem>();
+        upgradeSystem.SetUpgradePool(CreateOrUpdateTestUpgrades());
+
+        ExpOrb expOrbPrefab = CreateOrUpdateExpOrbPrefab();
+        GameObject enemyPrefab = CreateOrUpdateEnemyPrefab(expOrbPrefab);
         CreateCombatTestCases(enemyPrefab);
 
         DebugCombatTools debugCombat = player.AddComponent<DebugCombatTools>();
@@ -119,7 +128,7 @@ public static class CreateTestArena
         return material;
     }
 
-    private static GameObject CreateOrUpdateEnemyPrefab()
+    private static GameObject CreateOrUpdateEnemyPrefab(ExpOrb expOrbPrefab)
     {
         if (!AssetDatabase.IsValidFolder(PrefabFolder))
         {
@@ -141,10 +150,79 @@ public static class CreateTestArena
         health.MaxHealth = 30f;
 
         tempEnemy.AddComponent<EnemyController>();
+        EnemyExpDrop expDrop = tempEnemy.AddComponent<EnemyExpDrop>();
+        expDrop.ExpOrbPrefab = expOrbPrefab;
 
         GameObject prefab = PrefabUtility.SaveAsPrefabAsset(tempEnemy, EnemyPrefabPath);
         Object.DestroyImmediate(tempEnemy);
         return prefab;
+    }
+
+    private static ExpOrb CreateOrUpdateExpOrbPrefab()
+    {
+        if (!AssetDatabase.IsValidFolder(PrefabFolder))
+        {
+            AssetDatabase.CreateFolder("Assets", "Prefabs");
+        }
+
+        Material orbMaterial = GetOrCreateAnchorMaterial("ExpOrb.mat", new Color(0.2f, 0.9f, 1f));
+
+        GameObject tempOrb = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        tempOrb.name = "ExpOrb";
+        tempOrb.transform.localScale = Vector3.one * 0.35f;
+        tempOrb.GetComponent<Renderer>().sharedMaterial = orbMaterial;
+
+        SphereCollider collider = tempOrb.GetComponent<SphereCollider>();
+        if (collider != null)
+        {
+            collider.isTrigger = true;
+        }
+
+        tempOrb.AddComponent<ExpOrb>();
+
+        GameObject prefab = PrefabUtility.SaveAsPrefabAsset(tempOrb, ExpOrbPrefabPath);
+        Object.DestroyImmediate(tempOrb);
+        return prefab.GetComponent<ExpOrb>();
+    }
+
+    private static List<UpgradeData> CreateOrUpdateTestUpgrades()
+    {
+        if (!AssetDatabase.IsValidFolder("Assets/Data"))
+        {
+            AssetDatabase.CreateFolder("Assets", "Data");
+        }
+
+        if (!AssetDatabase.IsValidFolder(UpgradeDataFolder))
+        {
+            AssetDatabase.CreateFolder("Assets/Data", "Upgrades");
+        }
+
+        return new List<UpgradeData>
+        {
+            GetOrCreateTestUpgrade("TestUpgrade_A_MaxHealth.asset", "test_max_health_a", "TEST Upgrade A (+Max Health)", "Raises max and current HP by 25 (TEST).", UpgradeEffectType.AddMaxHealth, 25f),
+            GetOrCreateTestUpgrade("TestUpgrade_B_MoveSpeed.asset", "test_move_speed_b", "TEST Upgrade B (Move Speed x1.1)", "Multiplies move speed by 1.1 (TEST).", UpgradeEffectType.MultiplyMoveSpeed, 1.1f),
+            GetOrCreateTestUpgrade("TestUpgrade_C_LogOnly.asset", "test_log_only_c", "TEST Upgrade C (Log Only)", "Logs selection only; no gameplay effect (TEST).", UpgradeEffectType.LogOnly, 0f),
+            GetOrCreateTestUpgrade("TestUpgrade_D_MaxHealthLarge.asset", "test_max_health_d", "TEST Upgrade D (+Max Health, larger)", "Raises max and current HP by 50 (TEST).", UpgradeEffectType.AddMaxHealth, 50f)
+        };
+    }
+
+    private static UpgradeData GetOrCreateTestUpgrade(string fileName, string id, string displayName, string description, UpgradeEffectType effectType, float value)
+    {
+        string path = UpgradeDataFolder + "/" + fileName;
+        UpgradeData asset = AssetDatabase.LoadAssetAtPath<UpgradeData>(path);
+        if (asset == null)
+        {
+            asset = ScriptableObject.CreateInstance<UpgradeData>();
+            AssetDatabase.CreateAsset(asset, path);
+        }
+
+        asset.id = id;
+        asset.displayName = displayName;
+        asset.description = description;
+        asset.effectType = effectType;
+        asset.value = value;
+        EditorUtility.SetDirty(asset);
+        return asset;
     }
 
     private static void CreateCombatTestCases(GameObject enemyPrefab)

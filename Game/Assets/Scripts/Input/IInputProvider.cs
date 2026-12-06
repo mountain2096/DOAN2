@@ -13,4 +13,7 @@ public interface IInputProvider
     // Used by CameraController for cursor behavior while keeping device access
     // inside the input provider.
     bool EscapePressed { get; }
+
+    // 0 = none, 1..3 = upgrade option chosen (true only on the frame pressed).
+    int UpgradeChoice { get; }
 }

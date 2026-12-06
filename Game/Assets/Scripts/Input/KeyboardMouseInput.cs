@@ -13,6 +13,7 @@ public sealed class KeyboardMouseInput : MonoBehaviour, IInputProvider
     public bool JumpPressed { get; private set; }
     public bool GrapplePressed { get; private set; }
     public bool EscapePressed { get; private set; }
+    public int UpgradeChoice { get; private set; }
 
     private void Update()
     {
@@ -21,6 +22,21 @@ public sealed class KeyboardMouseInput : MonoBehaviour, IInputProvider
         JumpPressed = Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame;
         GrapplePressed = Keyboard.current != null && Keyboard.current.qKey.wasPressedThisFrame;
         EscapePressed = Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame;
+        UpgradeChoice = ReadUpgradeChoice();
+    }
+
+    private static int ReadUpgradeChoice()
+    {
+        if (Keyboard.current == null)
+        {
+            return 0;
+        }
+
+        // PROVISIONAL test bindings for Milestone 4 upgrade selection.
+        if (Keyboard.current.digit1Key.wasPressedThisFrame) return 1;
+        if (Keyboard.current.digit2Key.wasPressedThisFrame) return 2;
+        if (Keyboard.current.digit3Key.wasPressedThisFrame) return 3;
+        return 0;
     }
 
     private static Vector2 ReadMove()

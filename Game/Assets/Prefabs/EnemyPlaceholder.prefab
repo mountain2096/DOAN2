@@ -15,6 +15,7 @@ GameObject:
   - component: {fileID: 6910975736547059224}
   - component: {fileID: 8940454168933135591}
   - component: {fileID: 3397697315672286126}
+  - component: {fileID: 688149310584312044}
   m_Layer: 0
   m_Name: EnemyPlaceholder
   m_TagString: Untagged
@@ -175,3 +176,17 @@ MonoBehaviour:
   attackRange: 1.6
   attackInterval: 1
   targetPlayerHealth: {fileID: 0}
+--- !u!114 &688149310584312044
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6810285132151634435}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7f9b31835a359a54aa0e879f2a0c1c68, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EnemyExpDrop
+  enemyExpReward: 10
+  expOrbPrefab: {fileID: 246049926225405110, guid: b1ce39df26a90c8499b4a0777f4b4a07, type: 3}

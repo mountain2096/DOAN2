@@ -47,4 +47,15 @@ public sealed class Health : MonoBehaviour
             OnDied?.Invoke(info);
         }
     }
+
+    public void AddMaxHealth(float amount)
+    {
+        if (IsDead || amount <= 0f)
+        {
+            return;
+        }
+
+        maxHealth += amount;
+        currentHealth = Mathf.Min(currentHealth + amount, maxHealth);
+    }
 }

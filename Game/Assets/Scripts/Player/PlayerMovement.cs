@@ -14,6 +14,7 @@ public sealed class PlayerMovement : MonoBehaviour
     private IInputProvider inputProvider;
     private float verticalVelocity;
     private bool grappleControlActive;
+    private float moveSpeedMultiplier = 1f;
 
     private void Awake()
     {
@@ -42,7 +43,7 @@ public sealed class PlayerMovement : MonoBehaviour
 
         Vector2 moveInput = inputProvider.Move;
         Vector3 planarMovement = transform.right * moveInput.x + transform.forward * moveInput.y;
-        planarMovement = Vector3.ClampMagnitude(planarMovement, 1f) * moveSpeed;
+        planarMovement = Vector3.ClampMagnitude(planarMovement, 1f) * (moveSpeed * moveSpeedMultiplier);
 
         if (grounded && inputProvider.JumpPressed)
         {
@@ -78,5 +79,13 @@ public sealed class PlayerMovement : MonoBehaviour
     {
         grappleControlActive = false;
         verticalVelocity = 0f;
+    }
+
+    public void MultiplyMoveSpeed(float multiplier)
+    {
+        if (multiplier > 0f)
+        {
+            moveSpeedMultiplier *= multiplier;
+        }
     }
 }

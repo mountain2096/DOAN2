@@ -42,7 +42,7 @@ public sealed class CameraController : MonoBehaviour
             SetCursorLocked(false);
         }
 
-        if (!cursorLocked || playerBody == null)
+        if (!cursorLocked || playerBody == null || Time.timeScale <= 0f)
         {
             return;
         }

@@ -13,10 +13,14 @@ public sealed class DebugCombatTools : MonoBehaviour
     [SerializeField] private float debugRange = 50f;
     // PROVISIONAL test value; spawn ring radius for debug T key.
     [SerializeField] private float spawnRadius = 15f;
+    // PROVISIONAL test value; EXP granted by debug G key.
+    [SerializeField] private float debugExp = 15f;
     [SerializeField] private Camera playerCamera;
     [SerializeField] private GameObject enemyPrefab;
 
     private Health playerHealth;
+    private ExperienceSystem playerExp;
+    private LevelSystem playerLevel;
     private string lastDamageSummary = "None";
 
     public Camera PlayerCamera
@@ -34,6 +38,8 @@ public sealed class DebugCombatTools : MonoBehaviour
     private void Awake()
     {
         playerHealth = GetComponent<Health>();
+        playerExp = GetComponent<ExperienceSystem>();
+        playerLevel = GetComponent<LevelSystem>();
         if (playerCamera == null)
         {
             playerCamera = GetComponentInChildren<Camera>();
@@ -73,6 +79,11 @@ public sealed class DebugCombatTools : MonoBehaviour
         if (keyboard.tKey.wasPressedThisFrame)
         {
             SpawnEnemyOnRing();
+        }
+
+        if (keyboard.gKey.wasPressedThisFrame && playerExp != null)
+        {
+            playerExp.AddExp(debugExp);
         }
     }
 
@@ -132,9 +143,14 @@ public sealed class DebugCombatTools : MonoBehaviour
 
     private void OnGUI()
     {
-        GUI.Box(new Rect(10f, 10f, 320f, 95f), "Debug Combat (PROVISIONAL)");
-        GUI.Label(new Rect(20f, 32f, 300f, 20f), $"Player HP: {playerHealth.CurrentHealth:0.##} / {playerHealth.MaxHealth:0.##} (Dead: {playerHealth.IsDead})");
-        GUI.Label(new Rect(20f, 52f, 300f, 20f), $"Last Damage: {lastDamageSummary}");
-        GUI.Label(new Rect(20f, 72f, 300f, 20f), "Keys: [F] Hitscan  [H] Self-Dmg  [T] Spawn Enemy");
+        GUI.Box(new Rect(10f, 10f, 340f, 115f), "Debug Combat (PROVISIONAL)");
+        GUI.Label(new Rect(20f, 32f, 320f, 20f), $"Player HP: {playerHealth.CurrentHealth:0.##} / {playerHealth.MaxHealth:0.##} (Dead: {playerHealth.IsDead})");
+        GUI.Label(new Rect(20f, 52f, 320f, 20f), $"Last Damage: {lastDamageSummary}");
+
+        string levelText = playerLevel != null && playerExp != null
+            ? $"Level: {playerLevel.Level}  |  EXP: {playerExp.CurrentExp:0.##} / {playerLevel.ExpToNext:0.##}"
+            : "Level/EXP: N/A";
+        GUI.Label(new Rect(20f, 72f, 320f, 20f), levelText);
+        GUI.Label(new Rect(20f, 92f, 320f, 20f), "Keys: [F] Hitscan  [H] Self-Dmg  [T] Enemy  [G] +EXP");
     }
 }

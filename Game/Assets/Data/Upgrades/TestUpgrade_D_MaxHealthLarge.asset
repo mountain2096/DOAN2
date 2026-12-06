@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fbae191d57a12ea4c9a19dfeec26add1, type: 3}
+  m_Name: TestUpgrade_D_MaxHealthLarge
+  m_EditorClassIdentifier: Assembly-CSharp::UpgradeData
+  id: test_max_health_d
+  displayName: TEST Upgrade D (+Max Health, larger)
+  description: Raises max and current HP by 50 (TEST).
+  effectType: 0
+  value: 50
