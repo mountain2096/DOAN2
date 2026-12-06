@@ -7,6 +7,8 @@ public static class CreateTestArena
 {
     private const string ScenePath = "Assets/Scenes/TestArena.unity";
     private const string MaterialFolder = "Assets/Materials";
+    private const string PrefabFolder = "Assets/Prefabs";
+    private const string EnemyPrefabPath = PrefabFolder + "/EnemyPlaceholder.prefab";
 
     [MenuItem("Tools/DoAn2/Create TestArena")]
     private static void Create()
@@ -50,6 +52,16 @@ public static class CreateTestArena
         cameraController.PlayerBody = player.transform;
         GrappleSystem grappleSystem = player.AddComponent<GrappleSystem>();
         grappleSystem.PlayerCamera = cameraObject.GetComponent<Camera>();
+
+        Health playerHealth = player.AddComponent<Health>();
+        playerHealth.MaxHealth = 100f;
+
+        GameObject enemyPrefab = CreateOrUpdateEnemyPrefab();
+        CreateCombatTestCases(enemyPrefab);
+
+        DebugCombatTools debugCombat = player.AddComponent<DebugCombatTools>();
+        debugCombat.PlayerCamera = cameraObject.GetComponent<Camera>();
+        debugCombat.EnemyPrefab = enemyPrefab;
 
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene, ScenePath);
@@ -105,6 +117,60 @@ public static class CreateTestArena
         material.color = color;
         EditorUtility.SetDirty(material);
         return material;
+    }
+
+    private static GameObject CreateOrUpdateEnemyPrefab()
+    {
+        if (!AssetDatabase.IsValidFolder(PrefabFolder))
+        {
+            AssetDatabase.CreateFolder("Assets", "Prefabs");
+        }
+
+        Material enemyMaterial = GetOrCreateAnchorMaterial("EnemyPlaceholder.mat", new Color(0.85f, 0.2f, 0.2f));
+
+        GameObject tempEnemy = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        tempEnemy.name = "EnemyPlaceholder";
+        tempEnemy.GetComponent<Renderer>().sharedMaterial = enemyMaterial;
+
+        Rigidbody rb = tempEnemy.AddComponent<Rigidbody>();
+        rb.useGravity = true;
+        rb.interpolation = RigidbodyInterpolation.Interpolate;
+        rb.constraints = RigidbodyConstraints.FreezeRotation;
+
+        Health health = tempEnemy.AddComponent<Health>();
+        health.MaxHealth = 30f;
+
+        tempEnemy.AddComponent<EnemyController>();
+
+        GameObject prefab = PrefabUtility.SaveAsPrefabAsset(tempEnemy, EnemyPrefabPath);
+        Object.DestroyImmediate(tempEnemy);
+        return prefab;
+    }
+
+    private static void CreateCombatTestCases(GameObject enemyPrefab)
+    {
+        Material dummyMaterial = GetOrCreateAnchorMaterial("TargetDummy.mat", new Color(0.9f, 0.7f, 0.2f));
+
+        CreateTargetDummy("TargetDummy_1", new Vector3(-2.5f, 1f, 8f), dummyMaterial);
+        CreateTargetDummy("TargetDummy_2", new Vector3(2.5f, 1f, 8f), dummyMaterial);
+
+        if (enemyPrefab != null)
+        {
+            GameObject enemy = (GameObject)PrefabUtility.InstantiatePrefab(enemyPrefab);
+            enemy.transform.position = new Vector3(0f, 1f, 18f);
+        }
+    }
+
+    private static void CreateTargetDummy(string objectName, Vector3 position, Material material)
+    {
+        GameObject dummy = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        dummy.name = objectName;
+        dummy.transform.position = position;
+        dummy.GetComponent<Renderer>().sharedMaterial = material;
+
+        Health health = dummy.AddComponent<Health>();
+        health.MaxHealth = 100f;
+        dummy.AddComponent<TargetDummy>();
     }
 
     private static GameObject CreateCube(string objectName, Vector3 position, Vector3 scale)
