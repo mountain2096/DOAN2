@@ -3,7 +3,7 @@ using UnityEngine;
 [RequireComponent(typeof(PlayerMovement))]
 public sealed class GrappleSystem : MonoBehaviour
 {
-    private enum GrappleState
+    public enum GrappleState
     {
         Ready,
         SearchingTarget,
@@ -51,6 +51,10 @@ public sealed class GrappleSystem : MonoBehaviour
         get => playerCamera;
         set => playerCamera = value;
     }
+
+    public GrappleState State => state;
+    public float CooldownRemaining => state == GrappleState.Cooldown ? Mathf.Max(0f, cooldownRemaining) : 0f;
+    public float CooldownDuration => cooldownSeconds;
 
     private void Awake()
     {

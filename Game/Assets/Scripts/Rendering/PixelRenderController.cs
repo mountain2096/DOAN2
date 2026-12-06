@@ -8,13 +8,14 @@ using UnityEngine.UI;
 public sealed class PixelRenderController : MonoBehaviour
 {
     // PROVISIONAL internal resolution; final resolution is TBD in GDD section 1.3.
-    [SerializeField] private int internalWidth = 480;
+    [SerializeField] private int internalWidth = 640;
     // PROVISIONAL internal resolution; final resolution is TBD in GDD section 1.3.
-    [SerializeField] private int internalHeight = 270;
+    [SerializeField] private int internalHeight = 360;
     // PROVISIONAL toggle state for comparing low-res vs native rendering.
     [SerializeField] private bool pixelEffectEnabled = true;
 
     private Camera targetCamera;
+    private Camera displayCamera;
     private RenderTexture renderTexture;
     private GameObject canvasObject;
     private Canvas displayCanvas;
@@ -53,6 +54,10 @@ public sealed class PixelRenderController : MonoBehaviour
     private void OnDisable()
     {
         DetachAndReleaseRenderTexture();
+        if (displayCamera != null)
+        {
+            displayCamera.enabled = false;
+        }
         if (displayCanvas != null)
         {
             displayCanvas.enabled = false;
@@ -62,6 +67,11 @@ public sealed class PixelRenderController : MonoBehaviour
     private void OnDestroy()
     {
         DetachAndReleaseRenderTexture();
+        if (displayCamera != null)
+        {
+            Destroy(displayCamera.gameObject);
+            displayCamera = null;
+        }
         if (canvasObject != null)
         {
             Destroy(canvasObject);
@@ -101,6 +111,10 @@ public sealed class PixelRenderController : MonoBehaviour
         if (!isActiveAndEnabled || !pixelEffectEnabled)
         {
             DetachAndReleaseRenderTexture();
+            if (displayCamera != null)
+            {
+                displayCamera.enabled = false;
+            }
             if (displayCanvas != null)
             {
                 displayCanvas.enabled = false;
@@ -108,6 +122,7 @@ public sealed class PixelRenderController : MonoBehaviour
             return;
         }
 
+        EnsureDisplayCamera();
         EnsureDisplayCanvas();
         if (renderTexture == null || renderTexture.width != internalWidth || renderTexture.height != internalHeight)
         {
@@ -115,6 +130,7 @@ public sealed class PixelRenderController : MonoBehaviour
         }
 
         targetCamera.targetTexture = renderTexture;
+        displayCamera.enabled = true;
         displayImage.texture = renderTexture;
         aspectFitter.aspectRatio = (float)internalWidth / internalHeight;
         displayCanvas.enabled = true;
@@ -153,6 +169,27 @@ public sealed class PixelRenderController : MonoBehaviour
             Destroy(renderTexture);
             renderTexture = null;
         }
+    }
+
+    private void EnsureDisplayCamera()
+    {
+        if (displayCamera != null)
+        {
+            return;
+        }
+
+        GameObject camObject = new GameObject("DisplayCamera");
+        camObject.transform.SetParent(transform, false);
+
+        displayCamera = camObject.AddComponent<Camera>();
+        displayCamera.cullingMask = 0;
+        displayCamera.clearFlags = CameraClearFlags.SolidColor;
+        displayCamera.backgroundColor = Color.black;
+        displayCamera.orthographic = true;
+        displayCamera.depth = targetCamera != null ? targetCamera.depth - 100f : -100f;
+        displayCamera.allowHDR = false;
+        displayCamera.allowMSAA = false;
+        displayCamera.targetDisplay = 0;
     }
 
     private void EnsureDisplayCanvas()

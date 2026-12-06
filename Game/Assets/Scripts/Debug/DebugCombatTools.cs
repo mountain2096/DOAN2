@@ -25,7 +25,9 @@ public sealed class DebugCombatTools : MonoBehaviour
     private PixelRenderController pixelRenderController;
     // Temporary V3 debug reference for toggling foreground hands visibility.
     private HandsRig handsRig;
-    private int resolutionPresetIndex = 1;
+    // TEMP V5 debug toggle so the HUD can be inspected cleanly.
+    private bool showDebugGui = true;
+    private int resolutionPresetIndex = 2;
     private static readonly Vector2Int[] ResolutionPresets =
     {
         new Vector2Int(320, 180),
@@ -84,6 +86,11 @@ public sealed class DebugCombatTools : MonoBehaviour
         if (keyboard == null)
         {
             return;
+        }
+
+        if (keyboard.f3Key.wasPressedThisFrame)
+        {
+            showDebugGui = !showDebugGui;
         }
 
         if (keyboard.fKey.wasPressedThisFrame)
@@ -191,35 +198,23 @@ public sealed class DebugCombatTools : MonoBehaviour
 
     private void OnGUI()
     {
-        GUI.Box(new Rect(10f, 10f, 480f, 178f), "Debug Combat (PROVISIONAL)");
-        GUI.Label(new Rect(20f, 32f, 430f, 20f), $"Player HP: {playerHealth.CurrentHealth:0.##} / {playerHealth.MaxHealth:0.##} (Dead: {playerHealth.IsDead})");
-        GUI.Label(new Rect(20f, 52f, 430f, 20f), $"Last Damage: {lastDamageSummary}");
-
-        string levelText = playerLevel != null && playerExp != null
-            ? $"Level: {playerLevel.Level}  |  EXP: {playerExp.CurrentExp:0.##} / {playerLevel.ExpToNext:0.##}"
-            : "Level/EXP: N/A";
-        GUI.Label(new Rect(20f, 72f, 430f, 20f), levelText);
-
-        string waveText = "Wave: N/A";
-        if (waveManager != null)
+        if (!showDebugGui)
         {
-            int waveNumber = waveManager.CurrentWaveIndex >= 0 ? waveManager.CurrentWaveIndex + 1 : 0;
-            string intermissionText = waveManager.State == WaveState.Intermission
-                ? $"  |  Next: {waveManager.IntermissionRemaining:0.0}s"
-                : string.Empty;
-            waveText = $"Wave: {waveManager.State} ({waveNumber}/{waveManager.TotalWaves})  |  Alive: {waveManager.AliveEnemyCount}  |  Left: {waveManager.RemainingToSpawnCount}{intermissionText}";
+            return;
         }
-        GUI.Label(new Rect(20f, 92f, 430f, 20f), waveText);
+
+        GUI.Box(new Rect(10f, 10f, 510f, 118f), "Debug Combat (TEMP - F3 to hide)");
+        GUI.Label(new Rect(20f, 32f, 480f, 20f), $"Last Damage: {lastDamageSummary}  |  Dead: {playerHealth.IsDead}");
 
         string pixelText = pixelRenderController != null
             ? $"Pixel Render: {(pixelRenderController.Enabled ? "ON" : "OFF")} ({pixelRenderController.InternalWidth}x{pixelRenderController.InternalHeight})"
             : "Pixel Render: N/A";
-        GUI.Label(new Rect(20f, 112f, 460f, 20f), pixelText);
+        GUI.Label(new Rect(20f, 52f, 480f, 20f), pixelText);
 
         string handsText = handsRig != null
             ? $"Hands (TEMP): {(handsRig.IsVisible ? "ON" : "OFF")}"
             : "Hands (TEMP): N/A";
-        GUI.Label(new Rect(20f, 132f, 460f, 20f), handsText);
-        GUI.Label(new Rect(20f, 152f, 460f, 20f), "Keys: [F] Hitscan [H] Self-Dmg [T] Enemy [G] +EXP [N] Skip [K] Kill [P] Pixel [O] Res [J] Hands");
+        GUI.Label(new Rect(20f, 72f, 480f, 20f), handsText);
+        GUI.Label(new Rect(20f, 92f, 480f, 20f), "Keys: [F] Hitscan [H] Self-Dmg [T] Enemy [G] +EXP [N] Skip [K] Kill [P] Pixel [O] Res [J] Hands [F3] Debug");
     }
 }

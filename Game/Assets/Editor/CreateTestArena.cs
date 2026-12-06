@@ -81,6 +81,23 @@ public static class CreateTestArena
         debugCombat.PlayerCamera = cameraObject.GetComponent<Camera>();
         debugCombat.EnemyPrefab = enemyPrefab;
 
+        GameObject existingHud = GameObject.Find("HUD");
+        if (existingHud != null)
+        {
+            Object.DestroyImmediate(existingHud);
+        }
+
+        GameObject hudObject = new GameObject("HUD");
+        HudController hud = hudObject.AddComponent<HudController>();
+        hud.Configure(
+            playerHealth,
+            player.GetComponent<ExperienceSystem>(),
+            player.GetComponent<LevelSystem>(),
+            waveManager,
+            player.GetComponent<GrappleSystem>(),
+            player.GetComponent<UpgradeSystem>(),
+            cameraObject.GetComponent<Camera>());
+
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene, ScenePath);
         AssetDatabase.SaveAssets();

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -20,6 +21,8 @@ public sealed class UpgradeSystem : MonoBehaviour
     private float previousTimeScale = 1f;
 
     public IReadOnlyDictionary<UpgradeData, int> TakenCounts => takenCounts;
+    public IReadOnlyList<UpgradeData> CurrentChoices => currentChoices;
+    public event Action<IReadOnlyList<UpgradeData>> OnChoicesChanged;
 
     public void SetUpgradePool(List<UpgradeData> pool)
     {
@@ -62,6 +65,7 @@ public sealed class UpgradeSystem : MonoBehaviour
         {
             ApplyUpgrade(currentChoices[choice - 1]);
             currentChoices.Clear();
+            OnChoicesChanged?.Invoke(currentChoices);
             pendingLevelUps = Mathf.Max(0, pendingLevelUps - 1);
 
             if (pendingLevelUps > 0)
@@ -92,6 +96,7 @@ public sealed class UpgradeSystem : MonoBehaviour
         {
             pendingLevelUps = 0;
             RestoreTimeScale();
+            OnChoicesChanged?.Invoke(currentChoices);
             return;
         }
 
@@ -107,7 +112,7 @@ public sealed class UpgradeSystem : MonoBehaviour
         int count = Mathf.Min(3, candidates.Count);
         for (int i = 0; i < count; i++)
         {
-            int index = Random.Range(i, candidates.Count);
+            int index = UnityEngine.Random.Range(i, candidates.Count);
             (candidates[i], candidates[index]) = (candidates[index], candidates[i]);
             currentChoices.Add(candidates[i]);
         }
@@ -116,6 +121,7 @@ public sealed class UpgradeSystem : MonoBehaviour
         {
             pendingLevelUps = 0;
             RestoreTimeScale();
+            OnChoicesChanged?.Invoke(currentChoices);
             return;
         }
 
@@ -125,6 +131,8 @@ public sealed class UpgradeSystem : MonoBehaviour
             Time.timeScale = 0f;
             isPausedByUpgrade = true;
         }
+
+        OnChoicesChanged?.Invoke(currentChoices);
     }
 
     private void ApplyUpgrade(UpgradeData upgrade)
@@ -168,25 +176,5 @@ public sealed class UpgradeSystem : MonoBehaviour
 
         Time.timeScale = previousTimeScale;
         isPausedByUpgrade = false;
-    }
-
-    private void OnGUI()
-    {
-        if (currentChoices.Count == 0)
-        {
-            return;
-        }
-
-        float width = 460f;
-        float height = 45f + currentChoices.Count * 30f;
-        float x = (Screen.width - width) * 0.5f;
-        float y = (Screen.height - height) * 0.5f;
-
-        GUI.Box(new Rect(x, y, width, height), "LEVEL UP - Choose 1 TEST Upgrade (PROVISIONAL)");
-        for (int i = 0; i < currentChoices.Count; i++)
-        {
-            UpgradeData option = currentChoices[i];
-            GUI.Label(new Rect(x + 15f, y + 30f + i * 30f, width - 30f, 24f), $"[{i + 1}] {option.displayName} - {option.description}");
-        }
     }
 }
