@@ -56,6 +56,7 @@ public static class CreateTestArena
         CameraController cameraController = cameraObject.AddComponent<CameraController>();
         cameraController.PlayerBody = player.transform;
         cameraObject.AddComponent<PixelRenderController>();
+        CreateHandsRig(cameraObject.transform);
         GrappleSystem grappleSystem = player.AddComponent<GrappleSystem>();
         grappleSystem.PlayerCamera = cameraObject.GetComponent<Camera>();
 
@@ -84,6 +85,65 @@ public static class CreateTestArena
         EditorSceneManager.SaveScene(scene, ScenePath);
         AssetDatabase.SaveAssets();
         EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+    }
+
+    private static void CreateHandsRig(Transform cameraTransform)
+    {
+        if (!AssetDatabase.IsValidFolder(MaterialFolder))
+        {
+            AssetDatabase.CreateFolder("Assets", "Materials");
+        }
+
+        ColorUtility.TryParseHtmlString("#4A5060", out Color leftStoneDark);
+        ColorUtility.TryParseHtmlString("#727889", out Color leftStoneLight);
+        ColorUtility.TryParseHtmlString("#1FA7A8", out Color leftTeal);
+        ColorUtility.TryParseHtmlString("#2A2E38", out Color rightDark);
+        ColorUtility.TryParseHtmlString("#4FE3D5", out Color rightCyan);
+
+        Material leftStoneDarkMat = GetOrCreateAnchorMaterial("Hand_LeftStoneDark.mat", leftStoneDark);
+        Material leftStoneLightMat = GetOrCreateAnchorMaterial("Hand_LeftStoneLight.mat", leftStoneLight);
+        Material leftTealMat = GetOrCreateAnchorMaterial("Hand_LeftTealAccent.mat", leftTeal);
+        Material rightDarkMat = GetOrCreateAnchorMaterial("Hand_RightDark.mat", rightDark);
+        Material rightCyanMat = GetOrCreateAnchorMaterial("Hand_RightCyanAccent.mat", rightCyan);
+
+        GameObject rigObject = new GameObject("HandsRig");
+        rigObject.transform.SetParent(cameraTransform, false);
+        HandsRig handsRig = rigObject.AddComponent<HandsRig>();
+
+        GameObject leftSlot = new GameObject("LeftHandSlot");
+        leftSlot.transform.SetParent(rigObject.transform, false);
+        handsRig.LeftHandSlot = leftSlot.transform;
+
+        GameObject leftPlaceholder = new GameObject("Placeholder_LeftGauntlet");
+        leftPlaceholder.transform.SetParent(leftSlot.transform, false);
+        CreateHandCube("GauntletBody", leftPlaceholder.transform, Vector3.zero, new Vector3(0.06f, 0.055f, 0.11f), leftStoneDarkMat);
+        CreateHandCube("GauntletCuff", leftPlaceholder.transform, new Vector3(0f, -0.005f, -0.045f), new Vector3(0.068f, 0.062f, 0.04f), leftStoneLightMat);
+        CreateHandCube("GauntletChannel", leftPlaceholder.transform, new Vector3(0f, 0.03f, 0.01f), new Vector3(0.022f, 0.012f, 0.085f), leftTealMat);
+
+        GameObject rightSlot = new GameObject("RightHandSlot");
+        rightSlot.transform.SetParent(rigObject.transform, false);
+        handsRig.RightHandSlot = rightSlot.transform;
+
+        GameObject rightPlaceholder = new GameObject("Placeholder_RightEnergyHand");
+        rightPlaceholder.transform.SetParent(rightSlot.transform, false);
+        CreateHandCube("HandPalm", rightPlaceholder.transform, Vector3.zero, new Vector3(0.055f, 0.045f, 0.095f), rightDarkMat);
+        CreateHandCube("HandKnuckles", rightPlaceholder.transform, new Vector3(0f, 0.005f, 0.055f), new Vector3(0.052f, 0.035f, 0.03f), rightDarkMat);
+        CreateHandCube("HandCircuit", rightPlaceholder.transform, new Vector3(-0.01f, 0.025f, 0.01f), new Vector3(0.014f, 0.008f, 0.075f), rightCyanMat);
+    }
+
+    private static void CreateHandCube(string name, Transform parent, Vector3 localPos, Vector3 localScale, Material material)
+    {
+        GameObject cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        cube.name = name;
+        cube.transform.SetParent(parent, false);
+        cube.transform.localPosition = localPos;
+        cube.transform.localScale = localScale;
+        Collider col = cube.GetComponent<Collider>();
+        if (col != null)
+        {
+            Object.DestroyImmediate(col);
+        }
+        cube.GetComponent<Renderer>().sharedMaterial = material;
     }
 
     private static void CreateGrappleTestCases()

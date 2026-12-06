@@ -23,6 +23,8 @@ public sealed class DebugCombatTools : MonoBehaviour
     private ExperienceSystem playerExp;
     private LevelSystem playerLevel;
     private PixelRenderController pixelRenderController;
+    // Temporary V3 debug reference for toggling foreground hands visibility.
+    private HandsRig handsRig;
     private int resolutionPresetIndex = 1;
     private static readonly Vector2Int[] ResolutionPresets =
     {
@@ -56,6 +58,7 @@ public sealed class DebugCombatTools : MonoBehaviour
         if (playerCamera != null)
         {
             pixelRenderController = playerCamera.GetComponent<PixelRenderController>();
+            handsRig = playerCamera.GetComponentInChildren<HandsRig>();
         }
         if (waveManager == null)
         {
@@ -124,6 +127,12 @@ public sealed class DebugCombatTools : MonoBehaviour
             Vector2Int preset = ResolutionPresets[resolutionPresetIndex];
             pixelRenderController.SetResolution(preset.x, preset.y);
         }
+
+        // Temporary V3 debug hotkey: toggle foreground hands visibility.
+        if (keyboard.jKey.wasPressedThisFrame && handsRig != null)
+        {
+            handsRig.SetVisible(!handsRig.IsVisible);
+        }
     }
 
     private void FireDebugHitscan()
@@ -182,7 +191,7 @@ public sealed class DebugCombatTools : MonoBehaviour
 
     private void OnGUI()
     {
-        GUI.Box(new Rect(10f, 10f, 450f, 158f), "Debug Combat (PROVISIONAL)");
+        GUI.Box(new Rect(10f, 10f, 480f, 178f), "Debug Combat (PROVISIONAL)");
         GUI.Label(new Rect(20f, 32f, 430f, 20f), $"Player HP: {playerHealth.CurrentHealth:0.##} / {playerHealth.MaxHealth:0.##} (Dead: {playerHealth.IsDead})");
         GUI.Label(new Rect(20f, 52f, 430f, 20f), $"Last Damage: {lastDamageSummary}");
 
@@ -205,7 +214,12 @@ public sealed class DebugCombatTools : MonoBehaviour
         string pixelText = pixelRenderController != null
             ? $"Pixel Render: {(pixelRenderController.Enabled ? "ON" : "OFF")} ({pixelRenderController.InternalWidth}x{pixelRenderController.InternalHeight})"
             : "Pixel Render: N/A";
-        GUI.Label(new Rect(20f, 112f, 430f, 20f), pixelText);
-        GUI.Label(new Rect(20f, 132f, 430f, 20f), "Keys: [F] Hitscan [H] Self-Dmg [T] Enemy [G] +EXP [N] Skip [K] Kill [P] Pixel [O] Res");
+        GUI.Label(new Rect(20f, 112f, 460f, 20f), pixelText);
+
+        string handsText = handsRig != null
+            ? $"Hands (TEMP): {(handsRig.IsVisible ? "ON" : "OFF")}"
+            : "Hands (TEMP): N/A";
+        GUI.Label(new Rect(20f, 132f, 460f, 20f), handsText);
+        GUI.Label(new Rect(20f, 152f, 460f, 20f), "Keys: [F] Hitscan [H] Self-Dmg [T] Enemy [G] +EXP [N] Skip [K] Kill [P] Pixel [O] Res [J] Hands");
     }
 }
