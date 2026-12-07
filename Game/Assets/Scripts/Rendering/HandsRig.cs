@@ -4,6 +4,7 @@ using UnityEngine;
 /// First-person foreground hands rig (V3). Holds swappable LeftHandSlot and RightHandSlot
 /// transforms with provisional idle bob, look sway, and minimal grapple recoil hooks.
 /// </summary>
+[DefaultExecutionOrder(50)]
 public sealed class HandsRig : MonoBehaviour
 {
     [Header("Slots")]
@@ -29,8 +30,9 @@ public sealed class HandsRig : MonoBehaviour
     [SerializeField] private float swaySmoothSpeed = 12f;
 
     [Header("Grapple Recoil (PROVISIONAL)")]
-    [SerializeField] private Vector3 grappleRecoilOffset = new Vector3(0f, -0.015f, -0.04f);
-    [SerializeField] private float grappleRecoilReturnSpeed = 10f;
+    [SerializeField] private Vector3 grappleRecoilOffset = new Vector3(0f, -0.008f, -0.025f);
+    [SerializeField] private float grappleRecoilDuration = 0.08f;
+    [SerializeField] private float grappleAimSmooth = 14f;
 
     [Header("Beam Firing Feedback (PROVISIONAL)")]
     [SerializeField] private Vector3 beamRecoilOffset = new Vector3(0f, 0f, -0.018f);
@@ -39,10 +41,14 @@ public sealed class HandsRig : MonoBehaviour
 
     private IInputProvider inputProvider;
     private AbilitySystem abilitySystem;
+    private GrappleSystem grappleSystem;
     private float bobPhase;
     private Vector3 currentSway;
     private Vector3 currentLeftRecoil;
+    private float grappleRecoilRemaining;
     private bool isPrimaryFiring;
+    private bool isOverheated;
+    private float overheatFeedbackTimer;
     private bool isVisible = true;
     private Renderer[] rightHandRenderers;
     private MaterialPropertyBlock veinPropertyBlock;
@@ -67,6 +73,7 @@ public sealed class HandsRig : MonoBehaviour
     {
         inputProvider = GetComponentInParent<IInputProvider>();
         abilitySystem = GetComponentInParent<AbilitySystem>();
+        grappleSystem = GetComponentInParent<GrappleSystem>();
         veinPropertyBlock = new MaterialPropertyBlock();
         ColorUtility.TryParseHtmlString("#C8FFF4", out firingGlowColor);
         if (rightHandSlot != null)
@@ -82,7 +89,15 @@ public sealed class HandsRig : MonoBehaviour
         {
             abilitySystem.OnPrimaryStarted += HandlePrimaryStarted;
             abilitySystem.OnPrimaryStopped += HandlePrimaryStopped;
+            abilitySystem.OnOverheated += HandleOverheated;
+            abilitySystem.OnOverheatRecovered += HandleOverheatRecovered;
             isPrimaryFiring = abilitySystem.IsFiring;
+        }
+        if (grappleSystem != null)
+        {
+            grappleSystem.OnGrappleFired += OnGrappleFired;
+            grappleSystem.OnGrappleEnded += OnGrappleEnded;
+            grappleSystem.OnGrappleMissed += OnGrappleMissed;
         }
     }
 
@@ -92,9 +107,18 @@ public sealed class HandsRig : MonoBehaviour
         {
             abilitySystem.OnPrimaryStarted -= HandlePrimaryStarted;
             abilitySystem.OnPrimaryStopped -= HandlePrimaryStopped;
+            abilitySystem.OnOverheated -= HandleOverheated;
+            abilitySystem.OnOverheatRecovered -= HandleOverheatRecovered;
         }
         isPrimaryFiring = false;
+        isOverheated = false;
         SetRightHandGlow(false);
+        if (grappleSystem != null)
+        {
+            grappleSystem.OnGrappleFired -= OnGrappleFired;
+            grappleSystem.OnGrappleEnded -= OnGrappleEnded;
+            grappleSystem.OnGrappleMissed -= OnGrappleMissed;
+        }
     }
 
     private void HandlePrimaryStarted()
@@ -107,6 +131,19 @@ public sealed class HandsRig : MonoBehaviour
     {
         isPrimaryFiring = false;
         SetRightHandGlow(false);
+    }
+
+    private void HandleOverheated()
+    {
+        isOverheated = true;
+        isPrimaryFiring = false;
+        overheatFeedbackTimer = 0.35f;
+        SetRightHandGlow(false);
+    }
+
+    private void HandleOverheatRecovered()
+    {
+        isOverheated = false;
     }
 
     private void SetRightHandGlow(bool active)
@@ -155,15 +192,27 @@ public sealed class HandsRig : MonoBehaviour
         float swayLerp = 1f - Mathf.Exp(-swaySmoothSpeed * dt);
         currentSway = Vector3.Lerp(currentSway, targetSway, swayLerp);
 
-        float recoilLerp = 1f - Mathf.Exp(-grappleRecoilReturnSpeed * dt);
-        currentLeftRecoil = Vector3.Lerp(currentLeftRecoil, Vector3.zero, recoilLerp);
+        grappleRecoilRemaining = Mathf.Max(0f, grappleRecoilRemaining - dt);
+        currentLeftRecoil = grappleRecoilDuration <= 0f ? Vector3.zero : grappleRecoilOffset * (grappleRecoilRemaining / grappleRecoilDuration);
 
         Vector3 sharedOffset = new Vector3(bobX, bobY, 0f) + currentSway;
 
         if (leftHandSlot != null)
         {
             leftHandSlot.localPosition = leftSlotOffset + sharedOffset + currentLeftRecoil;
-            leftHandSlot.localRotation = Quaternion.Euler(leftSlotRotation);
+            Quaternion leftRotation = Quaternion.Euler(leftSlotRotation);
+            if (grappleSystem != null && grappleSystem.IsHookAttached(true))
+            {
+                Vector3 localAim = leftHandSlot.parent != null ? leftHandSlot.parent.InverseTransformDirection(grappleSystem.GetHookPoint(true) - leftHandSlot.position) : grappleSystem.GetHookPoint(true) - leftHandSlot.position;
+                Quaternion aim = Quaternion.LookRotation(localAim.normalized, Vector3.up);
+                leftRotation = Quaternion.Slerp(leftRotation, aim, 1f - Mathf.Exp(-grappleAimSmooth * dt));
+            }
+            else if (grappleSystem != null && grappleSystem.LeftMissFlick > 0f)
+            {
+                float flick = grappleSystem.MissFlickDegrees * grappleSystem.LeftMissFlick;
+                leftRotation *= Quaternion.Euler(-flick, -flick * 0.67f, 0f);
+            }
+            leftHandSlot.localRotation = leftRotation;
             leftHandSlot.localScale = leftSlotScale;
         }
 
@@ -176,9 +225,27 @@ public sealed class HandsRig : MonoBehaviour
                 float shakeY = Mathf.Cos(Time.time * (beamShakeSpeed * 1.3f)) * beamShakeAmplitude;
                 rightFiringOffset = beamRecoilOffset + new Vector3(shakeX, shakeY, 0f);
             }
+            else if (overheatFeedbackTimer > 0f)
+            {
+                overheatFeedbackTimer -= dt;
+                float shakeX = Mathf.Sin(Time.time * (beamShakeSpeed * 1.4f)) * (beamShakeAmplitude * 1.5f);
+                float shakeY = Mathf.Cos(Time.time * (beamShakeSpeed * 1.7f)) * (beamShakeAmplitude * 1.5f);
+                rightFiringOffset = new Vector3(shakeX, shakeY, -0.01f);
+            }
 
             rightHandSlot.localPosition = rightSlotOffset + sharedOffset + rightFiringOffset;
-            rightHandSlot.localRotation = Quaternion.Euler(rightSlotRotation);
+            Quaternion rightRotation = Quaternion.Euler(rightSlotRotation);
+            if (grappleSystem != null && grappleSystem.IsHookAttached(false))
+            {
+                Vector3 localAim = rightHandSlot.parent != null ? rightHandSlot.parent.InverseTransformDirection(grappleSystem.GetHookPoint(false) - rightHandSlot.position) : grappleSystem.GetHookPoint(false) - rightHandSlot.position;
+                rightRotation = Quaternion.Slerp(rightRotation, Quaternion.LookRotation(localAim.normalized, Vector3.up), 1f - Mathf.Exp(-grappleAimSmooth * dt));
+            }
+            else if (grappleSystem != null && grappleSystem.RightMissFlick > 0f)
+            {
+                float flick = grappleSystem.MissFlickDegrees * grappleSystem.RightMissFlick;
+                rightRotation *= Quaternion.Euler(-flick, -flick * 0.67f, 0f);
+            }
+            rightHandSlot.localRotation = rightRotation;
             rightHandSlot.localScale = rightSlotScale;
         }
     }
@@ -199,12 +266,18 @@ public sealed class HandsRig : MonoBehaviour
     // Minimal feedback hooks for GrappleSystem (not wired until GrappleSystem exposes events).
     public void OnGrappleFired()
     {
+        grappleRecoilRemaining = grappleRecoilDuration;
         currentLeftRecoil = grappleRecoilOffset;
     }
 
     public void OnGrappleEnded()
     {
-        currentLeftRecoil = grappleRecoilOffset * 0.5f;
+        grappleRecoilRemaining = grappleRecoilDuration * 0.5f;
+    }
+
+    private void OnGrappleMissed()
+    {
+        grappleRecoilRemaining = grappleRecoilDuration * 0.35f;
     }
 
     private void ApplyBaseTransforms()

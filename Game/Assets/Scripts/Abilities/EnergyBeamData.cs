@@ -14,8 +14,16 @@ public sealed class EnergyBeamData : ScriptableObject
     [SerializeField] private float range = 12f;
     [SerializeField] private float sphereCastRadius = 0.2f;
 
+    [Header("Overheat (PROVISIONAL)")]
+    [SerializeField] private float maxFireSeconds = 5f;
+    [SerializeField] private float overheatLockSeconds = 1f;
+    [SerializeField] private float cooldownSecondsWhenReleased = 2f;
+
     public float DamagePerTick => damagePerTick;
     public float TickInterval => tickInterval;
     public float Range => range;
     public float SphereCastRadius => sphereCastRadius;
+    public float MaxFireSeconds => maxFireSeconds;
+    public float OverheatLockSeconds => overheatLockSeconds;
+    public float CooldownSecondsWhenReleased => cooldownSecondsWhenReleased;
 }

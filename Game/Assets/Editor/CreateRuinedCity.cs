@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using Unity.AI.Navigation;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -21,6 +22,8 @@ public static partial class CreateTestArena
     private static Material cachedCityFloor;
     private static Stopwatch cityTimer;
     private static float cityCoverage;
+    private static int cityRenderBatches;
+    private static bool cityOptimizeForIntegratedGpu = true;
 
     [MenuItem("Tools/DoAn2/Create RuinedCity")]
     private static void OpenRuinedCityGenerator() => RuinedCityGeneratorWindow.ShowWindow();
@@ -31,6 +34,8 @@ public static partial class CreateTestArena
         CreateScene(2);
     }
 
+    internal static void SetCityGpuOptimization(bool enabled) => cityOptimizeForIntegratedGpu = enabled;
+
     private static void CreateRuinedCityGeometry()
     {
         cityTimer = Stopwatch.StartNew();
@@ -38,6 +43,7 @@ public static partial class CreateTestArena
         cityHookColliders.Clear();
         cityBuildingCount = 0;
         cityColliderCount = 0;
+        cityRenderBatches = 0;
         cachedCityStone = null;
         cachedCityFloor = null;
 
@@ -129,6 +135,60 @@ public static partial class CreateTestArena
         }
 
         cityCoverage = coverage;
+        if (cityOptimizeForIntegratedGpu) cityRenderBatches = CombineCityRenderersIntoChunks();
+    }
+
+    private static int CombineCityRenderersIntoChunks()
+    {
+        const float chunkSize = 16f;
+        Renderer[] sources = UnityEngine.Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None)
+            .Where(r => r.GetComponent<MeshFilter>() != null && r.gameObject.isStatic && r.sharedMaterial != null)
+            .ToArray();
+        var groups = new Dictionary<(int chunkX, int chunkZ, Material material, bool detail), List<Renderer>>();
+        foreach (Renderer renderer in sources)
+        {
+            Vector3 p = renderer.bounds.center;
+            int cx = Mathf.FloorToInt(p.x / chunkSize), cz = Mathf.FloorToInt(p.z / chunkSize);
+            bool detail = renderer.name.StartsWith("SpireRune_") || renderer.name.Contains("_Ledge");
+            var key = (cx, cz, renderer.sharedMaterial, detail);
+            if (!groups.TryGetValue(key, out List<Renderer> list)) groups.Add(key, list = new List<Renderer>());
+            list.Add(renderer);
+        }
+
+        int batchCount = 0;
+        foreach (List<Renderer> group in groups.Values)
+        {
+            Renderer first = group[0];
+            Vector3 p = first.bounds.center;
+            GameObject chunk = new GameObject("CityRenderChunk_" + Mathf.FloorToInt(p.x / chunkSize) + "_" + Mathf.FloorToInt(p.z / chunkSize) + "_" + batchCount);
+            chunk.transform.position = new Vector3(Mathf.Floor(p.x / chunkSize) * chunkSize, 0f, Mathf.Floor(p.z / chunkSize) * chunkSize);
+            chunk.isStatic = true;
+            Matrix4x4 toChunk = chunk.transform.worldToLocalMatrix;
+            var combines = new CombineInstance[group.Count];
+            for (int i = 0; i < group.Count; i++)
+            {
+                MeshFilter filter = group[i].GetComponent<MeshFilter>();
+                combines[i] = new CombineInstance { mesh = filter.sharedMesh, subMeshIndex = 0, transform = toChunk * filter.transform.localToWorldMatrix };
+                group[i].enabled = false;
+            }
+            Mesh mesh = new Mesh { name = chunk.name + "_Mesh", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+            mesh.CombineMeshes(combines, true, true);
+            mesh.RecalculateBounds();
+            chunk.AddComponent<MeshFilter>().sharedMesh = mesh;
+            MeshRenderer combined = chunk.AddComponent<MeshRenderer>();
+            combined.sharedMaterial = first.sharedMaterial;
+            combined.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            combined.receiveShadows = false;
+            if (first.name.StartsWith("SpireRune_") || first.name.Contains("_Ledge"))
+            {
+                LODGroup lod = chunk.AddComponent<LODGroup>();
+                lod.fadeMode = LODFadeMode.None;
+                lod.SetLODs(new[] { new LOD(0.015f, new Renderer[] { combined }) });
+                lod.RecalculateBounds();
+            }
+            batchCount++;
+        }
+        return batchCount;
     }
 
     private static void CreateCityBuilding(Vector3 basePos, Vector3 size, int index, bool landmarkBase = false)
@@ -258,17 +318,23 @@ public static partial class CreateTestArena
 public sealed class RuinedCityGeneratorWindow : EditorWindow
 {
     private int seed = 12345;
+    private bool optimizeForIntegratedGpu = true;
     public static void ShowWindow()
     {
         RuinedCityGeneratorWindow window = GetWindow<RuinedCityGeneratorWindow>("Create RuinedCity");
-        window.minSize = new Vector2(300f, 90f);
+        window.minSize = new Vector2(350f, 120f);
         window.Show();
     }
     private void OnGUI()
     {
         seed = EditorGUILayout.IntField("Seed", seed);
+        optimizeForIntegratedGpu = EditorGUILayout.Toggle("Optimize for integrated GPU", optimizeForIntegratedGpu);
         EditorGUILayout.HelpBox("Builds or rebuilds Assets/Scenes/RuinedCity.unity. Keep the same seed to reproduce the same city.", MessageType.Info);
-        if (GUILayout.Button("Generate RuinedCity")) CreateTestArena.GenerateRuinedCity(seed);
+        if (GUILayout.Button("Generate RuinedCity"))
+        {
+            CreateTestArena.SetCityGpuOptimization(optimizeForIntegratedGpu);
+            CreateTestArena.GenerateRuinedCity(seed);
+        }
     }
 }
 

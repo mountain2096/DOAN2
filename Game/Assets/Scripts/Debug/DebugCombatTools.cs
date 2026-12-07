@@ -111,8 +111,8 @@ public sealed class DebugCombatTools : MonoBehaviour
         if (debugReadoutTimer <= 0f)
         {
             float speed = playerMovement != null ? playerMovement.Velocity.magnitude : 0f;
-            speedReadout = grappleSystem != null ? $"Speed: {speed:0.0} / {grappleSystem.MaxSpeed:0.0} m/s cap" : $"Speed: {speed:0.0} m/s";
-            grappleReadout = grappleSystem != null ? $"Rope: {grappleSystem.RopeLength:0.0} m | {grappleSystem.State} | Hook: {grappleSystem.HookDistance:0.0} m ETA: {grappleSystem.FlightEtaMs:0} ms | {(grappleSystem.IsPulling ? $"PULL {grappleSystem.InwardSpeed:0.0} m/s | A/D {grappleSystem.PullInput:+0.00;-0.00;0.00} | pull angle {grappleSystem.PullDirectionAngle:0.0}°" : "")} | CD: {grappleSystem.CooldownRemaining:0.00}s | {grappleSystem.FailureStatus}" : "Grapple: N/A";
+            speedReadout = $"Speed: {speed:0.0} m/s";
+            grappleReadout = grappleSystem != null ? $"L {grappleSystem.LeftState} rope {grappleSystem.LeftRopeLength:0.0} dist {grappleSystem.LeftDistance:0.0} CD {grappleSystem.LeftCooldown:0.00}s | R {grappleSystem.RightState} rope {grappleSystem.RightRopeLength:0.0} dist {grappleSystem.RightDistance:0.0} CD {grappleSystem.RightCooldown:0.00}s" : "Grapple: N/A";
             debugReadoutTimer = 0.15f;
         }
 
@@ -201,7 +201,7 @@ public sealed class DebugCombatTools : MonoBehaviour
             return;
         }
 
-        GUI.Box(new Rect(10f, 10f, 900f, 180f), "Debug Combat (TEMP - F3 to hide)");
+        GUI.Box(new Rect(10f, 10f, 900f, 225f), "Debug Combat (TEMP - F3 to hide)");
         GUI.Label(new Rect(20f, 32f, 480f, 20f), $"Last Damage: {lastDamageSummary}  |  Dead: {playerHealth.IsDead}");
 
         string pixelText = pixelRenderController != null
@@ -213,12 +213,13 @@ public sealed class DebugCombatTools : MonoBehaviour
             ? $"Hands (TEMP): {(handsRig.IsVisible ? "ON" : "OFF")}"
             : "Hands (TEMP): N/A";
         GUI.Label(new Rect(20f, 72f, 480f, 20f), handsText);
-        GUI.Label(new Rect(20f, 92f, 860f, 20f), speedReadout + " | " + grappleReadout);
-        GUI.Label(new Rect(20f, 112f, 860f, 20f), "TEMP [Y] Return to spawn | Keys: H Damage, T Enemy, G EXP, N Wave, K Kill, P Pixel, O Resolution, J Hands, F3 Debug");
+        GUI.Label(new Rect(20f, 92f, 860f, 20f), speedReadout);
+        GUI.Label(new Rect(20f, 112f, 860f, 20f), grappleReadout);
+        GUI.Label(new Rect(20f, 152f, 860f, 20f), "TEMP [Y] Return to spawn | Keys: H Damage, T Enemy, G EXP, N Wave, K Kill, P Pixel, O Resolution, J Hands, F3 Debug");
         Vector3 world = transform.position;
         int chunkX = Mathf.FloorToInt((world.x + 128f) / 64f);
         int chunkZ = Mathf.FloorToInt((world.z + 128f) / 64f);
-        GUI.Label(new Rect(20f, 132f, 860f, 20f), $"World: {world.x:0.0}, {world.y:0.0}, {world.z:0.0} | Chunk: {chunkX}, {chunkZ}");
+        GUI.Label(new Rect(20f, 172f, 860f, 20f), $"World: {world.x:0.0}, {world.y:0.0}, {world.z:0.0} | Chunk: {chunkX}, {chunkZ}");
         if (grappleSystem != null) GUI.Label(new Rect(500f, 32f, 360f, 20f), "F3 aim marker: " + (grappleSystem.DebugOverlay ? "ON" : "OFF"));
     }
 }

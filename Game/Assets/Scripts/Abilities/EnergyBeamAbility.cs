@@ -6,6 +6,7 @@ using UnityEngine;
 public sealed class EnergyBeamAbility : MonoBehaviour, IAbility
 {
     [SerializeField] private EnergyBeamData data;
+    public Transform Muzzle { get; set; }
 
     private readonly RaycastHit[] hitBuffer = new RaycastHit[16];
     private float tickTimer;
@@ -39,52 +40,31 @@ public sealed class EnergyBeamAbility : MonoBehaviour, IAbility
         float range = Mathf.Max(0.1f, data.Range);
         float radius = Mathf.Max(0.01f, data.SphereCastRadius);
         Transform camTransform = aimCamera.transform;
-        Ray ray = new Ray(camTransform.position, camTransform.forward);
-
-        int hitCount = Physics.SphereCastNonAlloc(
-            ray,
-            radius,
-            hitBuffer,
-            range,
-            Physics.DefaultRaycastLayers,
-            QueryTriggerInteraction.Ignore);
-
-        bool foundHit = false;
-        float closestDistance = float.MaxValue;
-        RaycastHit closestHit = default;
-
-        for (int i = 0; i < hitCount; i++)
+        Ray aimRay = new Ray(camTransform.position, camTransform.forward);
+        int aimHitCount = Physics.SphereCastNonAlloc(
+            aimRay, radius, hitBuffer, range, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+        Vector3 aimPoint = aimRay.origin + aimRay.direction * range;
+        float aimClosest = float.MaxValue;
+        RaycastHit aimHit = default;
+        for (int i = 0; i < aimHitCount; i++)
         {
             RaycastHit candidate = hitBuffer[i];
             Collider col = candidate.collider;
-            if (col == null)
-            {
-                continue;
-            }
-
-            if (ownerRoot != null && (col.transform == ownerRoot || col.transform.IsChildOf(ownerRoot)))
-            {
-                continue;
-            }
-
-            if (candidate.distance < closestDistance)
-            {
-                closestDistance = candidate.distance;
-                closestHit = candidate;
-                foundHit = true;
-            }
+            if (col == null || (ownerRoot != null && (col.transform == ownerRoot || col.transform.IsChildOf(ownerRoot)))) continue;
+            if (candidate.distance < aimClosest) { aimClosest = candidate.distance; aimPoint = candidate.point; aimHit = candidate; }
         }
-
-        HasHit = foundHit;
-        if (foundHit)
+        // The camera cast is authoritative for both damage and endpoint. The hand only changes
+        // where the visual begins, so its lateral offset cannot make the beam miss the crosshair.
+        HasHit = aimClosest < float.MaxValue;
+        if (HasHit)
         {
-            LastHitPoint = closestHit.point;
-            LastEndPoint = closestHit.point;
+            LastHitPoint = aimPoint;
+            LastEndPoint = aimPoint;
         }
         else
         {
             LastHitPoint = Vector3.zero;
-            LastEndPoint = ray.origin + ray.direction * range;
+            LastEndPoint = aimPoint;
         }
 
         float interval = Mathf.Max(0.01f, data.TickInterval);
@@ -92,9 +72,9 @@ public sealed class EnergyBeamAbility : MonoBehaviour, IAbility
         while (tickTimer >= interval)
         {
             tickTimer -= interval;
-            if (foundHit && closestHit.collider != null)
+            if (HasHit)
             {
-                Health targetHealth = closestHit.collider.GetComponentInParent<Health>();
+                Health targetHealth = aimHit.collider != null ? aimHit.collider.GetComponentInParent<Health>() : null;
                 if (targetHealth != null)
                 {
                     targetHealth.TakeDamage(new DamageInfo(data.DamagePerTick, ownerRoot != null ? ownerRoot.gameObject : gameObject));

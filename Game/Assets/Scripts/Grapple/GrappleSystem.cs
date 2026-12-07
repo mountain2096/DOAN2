@@ -5,354 +5,102 @@ using UnityEngine;
 public sealed class GrappleSystem : MonoBehaviour
 {
     public enum GrappleState { Ready, Flying, Attached, Retracting, Cooldown }
-
-    [System.Serializable]
-    private sealed class SwingSettings
+    [System.Serializable] private sealed class SwingSettings
     {
-        [Header("Hook")]
-        [Min(0.5f)] public float maxRange = 40f;
-        [Min(0f)] public float hookSpeed = 110f;
-        [Min(0f)] public float minFlightTime = 0.06f;
-        [Min(0f)] public float retractSpeed = 160f;
+        [Header("Hook")][Min(.5f)] public float maxRange=40f; [Min(0f)] public float hookSpeed=110f; [Min(0f)] public float minFlightTime=.06f; [Min(0f)] public float retractSpeed=160f;
         [Header("Swing Tuning")]
-        [Tooltip("Gravity multiplier while attached.")][Min(0f)] public float swingGravityMultiplier = 1f;
-        [Tooltip("Minimum rope length in meters.")][Min(0.5f)] public float minRopeLength = 3f;
-        [Tooltip("Lateral acceleration from A/D in m/s².")][Min(0f)] public float swingLateralAccel = 30f;
-        [Tooltip("Forward acceleration from W/S in m/s².")][Min(0f)] public float swingForwardAccel = 15f;
-        [Tooltip("Rope shortening speed while Space is held, in m/s.")][Min(0f)] public float reelSpeed = 20f;
-        [Tooltip("Additional acceleration toward the hook while reeling, in m/s².")][Min(0f)] public float reelPullAccel = 25f;
-        [Tooltip("Air drag per second while swinging.")][Min(0f)] public float swingAirDrag = 0.05f;
-        [Tooltip("Maximum swing speed in m/s.")][Min(0f)] public float maxSwingSpeed = 45f;
-        [Tooltip("Detach speed multiplier when above the threshold.")][Min(0f)] public float releaseBoost = 1.08f;
-        [Tooltip("Minimum speed for detach boost in m/s.")][Min(0f)] public float releaseBoostMinSpeed = 5f;
-        [Tooltip("Air control multiplier immediately after release.")][Min(0f)] public float releaseAirControlMultiplier = 0.1f;
-        [Tooltip("Duration of reduced air control after release.")][Min(0f)] public float releaseAirControlDuration = 0.4f;
-        [Tooltip("Maximum time the rope may stay attached, in seconds.")][Min(0f)] public float maxAttachSeconds = 20f;
-        [Tooltip("Cooldown between grapple attempts, in seconds.")][Min(0f)] public float grappleCooldown = 0.25f;
-        [Header("Camera")]
-        [Min(0f)] public float maxFovBoost = 8f;
-        [Min(0f)] public float fovSpeedStart = 0f;
-        [Min(0.1f)] public float fovSpeedFull = 45f;
-        [Min(0f)] public float cameraEffectSmooth = 5f;
-        [Range(0f, 15f)] public float maxCameraRoll = 6f;
-        [Header("Rope and feedback")]
-        [Min(0.01f)] public float ropeWidth = 0.05f;
-        [Min(0f)] public float ropeShootSeconds = 0.1f;
-        [Min(0f)] public float missFlickSeconds = 0.16f;
-        [Min(0f)] public float missFlickDegrees = 12f;
-        [Min(0f)] public float handAimSmooth = 14f;
-        [Min(0f)] public float releaseWhooshSpeed = 1f;
+        [Tooltip("Gravity multiplier while attached.")][Min(0f)] public float swingGravityMultiplier=1f;
+        [Tooltip("Minimum rope length in meters.")][Min(.5f)] public float minRopeLength=3f;
+        [Tooltip("Lateral acceleration from A/D in m/s².")][Min(0f)] public float swingLateralAccel=30f;
+        [Tooltip("Forward acceleration from W/S in m/s².")][Min(0f)] public float swingForwardAccel=15f;
+        [Tooltip("Rope shortening speed while Space is held, in m/s.")][Min(0f)] public float reelSpeed=20f;
+        [Tooltip("Additional acceleration toward each hook while reeling.")][Min(0f)] public float reelPullAccel=25f;
+        [Tooltip("Linear air drag per second while swinging.")][Min(0f)] public float swingAirDrag=.05f;
+        [Tooltip("Hard maximum swing speed in m/s.")][Min(0f)] public float maxSwingSpeed=45f;
+        [Tooltip("Release speed multiplier when above the minimum speed.")][Min(0f)] public float releaseBoost=1.08f;
+        [Tooltip("Minimum speed for release boost in m/s.")][Min(0f)] public float releaseBoostMinSpeed=5f;
+        [Tooltip("Air control multiplier immediately after release.")][Min(0f)] public float releaseAirControlMultiplier=.1f;
+        [Tooltip("Duration of reduced air control after release.")][Min(0f)] public float releaseAirControlDuration=.4f;
+        [Tooltip("Maximum time one rope may stay attached.")][Min(0f)] public float maxAttachSeconds=20f;
+        [Tooltip("Cooldown per hook, in seconds.")][Min(0f)] public float grappleCooldown=.25f;
+        [Tooltip("Seconds without an attached hook before chain reset.")][Min(0f)] public float chainResetSeconds=2f;
+        [Header("Camera")][Min(0f)] public float maxFovBoost=8f; [Min(0f)] public float fovSpeedStart=0f; [Min(.1f)] public float fovSpeedFull=30f; [Min(0f)] public float cameraEffectSmooth=5f; [Range(0f,15f)] public float maxCameraRoll=6f;
+        [Header("Rope and feedback")][Min(.01f)] public float ropeWidth=.05f; [Min(0f)] public float ropeShootSeconds=.1f; [Min(0f)] public float missFlickSeconds=.16f; [Min(0f)] public float missFlickDegrees=12f; [Min(0f)] public float handAimSmooth=14f; [Min(0f)] public float releaseWhooshSpeed=1f;
     }
-
-    [SerializeField] private SwingSettings swing = new SwingSettings();
-    [SerializeField] private Transform muzzle;
+    private sealed class Hook
+    {
+        public GrappleState state; public Vector3 point, normal=Vector3.up, position, origin; public Collider collider;
+        public float ropeLength,cooldown,attachedTime,flightElapsed,flightDuration,missElapsed;
+        public bool targetHit,missConsumed,wasMiss,storedTarget;
+        public Transform muzzle;
+    }
+    [SerializeField] private SwingSettings swing=new SwingSettings();
+    [Header("Hook Anchors")]
+    [SerializeField] private Transform muzzle; [SerializeField] private Transform rightMuzzle;
+    [SerializeField] private Vector3 leftHookAnchorOffset = new Vector3(0f, 0.035f, 0.045f);
+    [SerializeField] private Vector3 leftHookAnchorRotation = Vector3.zero;
+    [SerializeField] private Vector3 rightHookAnchorOffset = new Vector3(0f, 0.035f, 0.045f);
+    [SerializeField] private Vector3 rightHookAnchorRotation = Vector3.zero;
+    [SerializeField, Min(0.1f)] private float launcherScale = 1f;
     [SerializeField] private Camera playerCamera;
-    [SerializeField] private AudioSource audioSource;
-    [SerializeField] private AudioClip attachClip;
-    [SerializeField] private AudioClip releaseClip;
-    [SerializeField] private AudioClip swingWhooshClip;
-    private IInputProvider input;
-    private PlayerMovement movement;
-    private GrappleState state;
-    private Vector3 anchorPoint, anchorNormal = Vector3.up, hookPosition, fireOrigin;
-    private Collider anchorCollider;
-    private float ropeLength, cooldownRemaining, attachedTime, jumpBlockUntil, flightElapsed, flightDuration, releaseAirControlRemaining, missElapsed;
-    private bool validAimTarget, missConsumed, targetHit, wasMiss;
-    private bool hasStoredTarget;
-    private bool debugOverlay;
-    private float grappleBufferRemaining;
-    private string lastAttachFailureReason = "None";
-    private float baseFov, cameraRoll;
-
-    public Camera PlayerCamera { get => playerCamera; set => playerCamera = value; }
-    public Transform Muzzle { get => muzzle; set => muzzle = value; }
-    public event System.Action OnGrappleFired;
-    public event System.Action OnGrappleEnded;
-    public event System.Action OnGrappleMissed;
-    public GrappleState State => state;
-    public float CooldownRemaining => state == GrappleState.Cooldown || state == GrappleState.Retracting ? Mathf.Max(0f, cooldownRemaining) : 0f;
-    public float CooldownDuration => swing.grappleCooldown;
-    public bool IsPulling => IsAttached && input != null && input.PullHeld;
-    public Vector3 AnchorPoint => anchorPoint;
-    public Collider AnchorCollider => anchorCollider;
-    public Vector3 AnchorNormal => anchorNormal;
-    public bool HasStoredTarget => hasStoredTarget;
-    public bool HasValidAimTarget => validAimTarget;
-    public float RopeLength => ropeLength;
-    public float CurrentDistance => Vector3.Distance(transform.position + GetPivotOffset(), anchorPoint);
-    public float TangentialSpeed => IsAttached ? Vector3.ProjectOnPlane(movement.Velocity, (transform.position + GetPivotOffset() - anchorPoint).normalized).magnitude : 0f;
-    public float RadialSpeed => IsAttached ? Vector3.Dot(movement.Velocity, (transform.position + GetPivotOffset() - anchorPoint).normalized) : 0f;
-    public float PlayerSpeed => movement != null ? movement.Velocity.magnitude : 0f;
-    public float AnchorHeight => anchorPoint.y - transform.position.y;
-    public bool IsAttached => state == GrappleState.Attached;
-    public bool DebugOverlay { get => debugOverlay; set => debugOverlay = value; }
-    public Vector3 HookPosition => hookPosition;
-    public Vector3 HookDirection => state == GrappleState.Attached ? anchorNormal : (hookPosition - fireOrigin).normalized;
-    public float HookDistance => Vector3.Distance(RopeStartPoint, hookPosition);
-    public float FlightEtaMs => state == GrappleState.Flying ? Mathf.Max(0f, flightDuration - flightElapsed) * 1000f : 0f;
-    public string FailureStatus => wasMiss ? "Miss" : lastAttachFailureReason;
-    public float InwardSpeed => IsAttached ? Mathf.Max(0f, Vector3.Dot(movement.Velocity, (anchorPoint - (transform.position + GetPivotOffset())).normalized)) : 0f;
-    public float PullInput => input != null ? Mathf.Clamp(input.Move.x, -1f, 1f) : 0f;
-    public float PullDirectionAngle { get; private set; }
-    public Vector3 PullDirection { get; private set; }
-    public float RopeDrawProgress => 1f;
-    public float MissFlick => swing.missFlickSeconds <= 0f ? 0f : Mathf.Clamp01(1f - missElapsed / swing.missFlickSeconds);
-    public float RopeWidth => swing.ropeWidth;
-    public float MissFlickDegrees => swing.missFlickDegrees;
-    public float MaxSpeed => swing.maxSwingSpeed;
-    public string LastAttachFailureReason => lastAttachFailureReason;
-    public Vector3 RopeStartPoint
-    {
-        get
-        {
-            return muzzle != null ? muzzle.position : transform.position;
-        }
-    }
-
-    private void Awake()
-    {
-        movement = GetComponent<PlayerMovement>(); input = GetComponent<IInputProvider>();
-        if (playerCamera == null) playerCamera = GetComponentInChildren<Camera>();
-        if (muzzle == null) muzzle = FindChildTransform("LeftMuzzle");
-        if (muzzle == null) muzzle = FindChildTransform("LeftHandMuzzle");
-        if (muzzle != null && muzzle.name == "LeftHandMuzzle") muzzle.name = "LeftMuzzle";
-        if (muzzle != null)
-        {
-            Transform slot = muzzle.parent;
-            Transform handMesh = slot != null ? slot.Find("LeftHand") : null;
-            if (handMesh != null && muzzle.parent != handMesh)
-            {
-                muzzle.SetParent(handMesh, false);
-                muzzle.localPosition = new Vector3(0f, 0.02f, 0.14f);
-            }
-        }
-        if (playerCamera != null) baseFov = playerCamera.fieldOfView;
-        if (audioSource == null) audioSource = GetComponent<AudioSource>();
-        if (input == null || movement == null || playerCamera == null) enabled = false;
-    }
-
-    private void Update()
-    {
-        float unscaledDt = Time.unscaledDeltaTime;
-        if (state == GrappleState.Cooldown || state == GrappleState.Retracting)
-        {
-            cooldownRemaining -= unscaledDt;
-            if (cooldownRemaining <= 0f) { cooldownRemaining = 0f; if (state == GrappleState.Cooldown) state = GrappleState.Ready; }
-        }
-        if (Time.timeScale <= 0f) return;
-        float dt = Time.deltaTime;
-        if (input.GrapplePressed) grappleBufferRemaining = 0.15f;
-        else grappleBufferRemaining = Mathf.Max(0f, grappleBufferRemaining - unscaledDt);
-        if (!input.GrappleHeld) missConsumed = false;
-        validAimTarget = FindHookTarget(out RaycastHit aimHit);
-        if (releaseAirControlRemaining > 0f)
-        {
-            releaseAirControlRemaining = Mathf.Max(0f, releaseAirControlRemaining - dt);
-            if (releaseAirControlRemaining <= 0f) movement.SetAirControlMultiplier(1f);
-        }
-        if (missElapsed > 0f) missElapsed = Mathf.Max(0f, missElapsed - dt);
-
-        if (state == GrappleState.Ready && (input.GrappleHeld || grappleBufferRemaining > 0f) && !missConsumed)
-        {
-            grappleBufferRemaining = 0f;
-            FireHook(validAimTarget, aimHit);
-        }
-        else if (state == GrappleState.Flying)
-        {
-            if (!input.GrappleHeld) BeginRetract();
-            else StepFlight(dt);
-        }
-        else if (state == GrappleState.Attached) { if (!input.GrappleHeld) Detach(); else StepSwing(dt); }
-        else if (state == GrappleState.Retracting) StepRetract(dt);
-        UpdateCameraEffects(dt);
-    }
-
-    private void FixedUpdate()
-    {
-        // Rope is visual only; terrain may pass through it.
-    }
-
-    private void StepSwing(float dt)
-    {
-        attachedTime += dt;
-        if (attachedTime >= swing.maxAttachSeconds) { Detach(); return; }
-        Vector3 velocity = movement.Velocity;
-        Vector2 axis = input.Move;
-        Transform cam = playerCamera.transform;
-        int substeps = Mathf.Clamp(Mathf.CeilToInt(dt / (1f / 120f)), 1, 8);
-        float step = dt / substeps;
-        PullDirection = Vector3.zero; PullDirectionAngle = 0f;
-        for (int i = 0; i < substeps; i++)
-        {
-            Vector3 pivot = transform.position + GetPivotOffset();
-            Vector3 fromHook = pivot - anchorPoint;
-            float distance = fromHook.magnitude;
-            Vector3 n = distance > 0.0001f ? fromHook / distance : Vector3.up;
-            velocity += Physics.gravity * swing.swingGravityMultiplier * step;
-
-            Vector3 lateral = Vector3.ProjectOnPlane(cam.right * axis.x, n);
-            if (lateral.sqrMagnitude > 0.0001f) velocity += lateral.normalized * swing.swingLateralAccel * step;
-            Vector3 forward = Vector3.ProjectOnPlane(cam.forward * axis.y, n);
-            if (forward.sqrMagnitude > 0.0001f) velocity += forward.normalized * swing.swingForwardAccel * step;
-
-            if (input.PullHeld)
-            {
-                ropeLength = Mathf.Max(swing.minRopeLength, ropeLength - swing.reelSpeed * step);
-                Vector3 towardHook = -n;
-                velocity += towardHook * swing.reelPullAccel * step;
-                PullDirection = towardHook;
-                PullDirectionAngle = 0f;
-            }
-
-            velocity *= Mathf.Max(0f, 1f - swing.swingAirDrag * step);
-            velocity = Vector3.ClampMagnitude(velocity, swing.maxSwingSpeed);
-            pivot += velocity * step;
-            Vector3 radial = pivot - anchorPoint;
-            if (radial.magnitude > ropeLength)
-            {
-                Vector3 constraintNormal = radial.normalized;
-                float outward = Vector3.Dot(velocity, constraintNormal);
-                if (outward > 0f) velocity -= constraintNormal * outward;
-                pivot = anchorPoint + constraintNormal * ropeLength;
-            }
-            movement.Velocity = velocity;
-            movement.MoveSwing(pivot - (transform.position + GetPivotOffset()));
-            velocity = movement.Velocity;
-
-            Vector3 actualRadial = transform.position + GetPivotOffset() - anchorPoint;
-            float actualDistance = actualRadial.magnitude;
-            if (actualDistance > ropeLength && actualDistance > 0.0001f)
-            {
-                Vector3 normal = actualRadial / actualDistance;
-                float outward = Vector3.Dot(velocity, normal);
-                if (outward > 0f) velocity -= normal * outward;
-                Vector3 corrected = anchorPoint + normal * ropeLength;
-                movement.MoveSwing(corrected - (transform.position + GetPivotOffset()));
-                velocity = movement.Velocity;
-            }
-        }
-        movement.Velocity = Vector3.ClampMagnitude(velocity, swing.maxSwingSpeed);
-        if (swingWhooshClip != null && audioSource != null && movement.Velocity.magnitude > 12f && !audioSource.isPlaying)
-            audioSource.PlayOneShot(swingWhooshClip, Mathf.Clamp01(movement.Velocity.magnitude / 45f));
-    }
-    private bool FindHookTarget(out RaycastHit chosen)
-    {
-        Ray ray = new Ray(playerCamera.transform.position, playerCamera.transform.forward);
-        if (Physics.Raycast(ray, out chosen, swing.maxRange, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) && IsValidSurface(chosen.collider)) return true;
-        if (Physics.SphereCast(ray, 0.3f, out chosen, swing.maxRange, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) && IsValidSurface(chosen.collider) && Vector3.Distance(chosen.point, ray.GetPoint(chosen.distance)) <= 0.5f) return true;
-        chosen = default; return false;
-    }
-
-    private void FireHook(bool hit, RaycastHit result)
-    {
-        wasMiss = !hit; targetHit = hit; missConsumed = !hit; hasStoredTarget = true;
-        if (!hit) missElapsed = swing.missFlickSeconds;
-        fireOrigin = RopeStartPoint; hookPosition = fireOrigin;
-        if (hit) { anchorPoint = result.point; anchorNormal = result.normal; anchorCollider = result.collider; }
-        else { anchorPoint = playerCamera.transform.position + playerCamera.transform.forward * swing.maxRange; anchorNormal = -playerCamera.transform.forward; anchorCollider = null; lastAttachFailureReason = "Miss"; }
-        float distance = Vector3.Distance(fireOrigin, anchorPoint);
-        flightDuration = Mathf.Max(swing.minFlightTime, distance / Mathf.Max(0.01f, swing.hookSpeed)); flightElapsed = 0f;
-        state = GrappleState.Flying;
-        OnGrappleFired?.Invoke();
-        if (!hit) OnGrappleMissed?.Invoke();
-    }
-
-    private void StepFlight(float dt)
-    {
-        flightElapsed += dt;
-        float t = Mathf.Clamp01(flightElapsed / flightDuration);
-        hookPosition = Vector3.Lerp(fireOrigin, anchorPoint, t);
-        if (t < 1f) return;
-        hookPosition = anchorPoint;
-        if (targetHit && input.GrappleHeld) Attach(anchorPoint, anchorNormal);
-        else BeginRetract();
-    }
-
-    private void BeginRetract()
-    {
-        if (state == GrappleState.Attached) { Detach(); return; }
-        if (state != GrappleState.Flying) return;
-        state = GrappleState.Retracting; StartCooldown();
-    }
-
-    private void StepRetract(float dt)
-    {
-        Vector3 hand = RopeStartPoint;
-        hookPosition = Vector3.MoveTowards(hookPosition, hand, swing.retractSpeed * dt);
-        if ((hookPosition - hand).sqrMagnitude < 0.0025f) { hookPosition = hand; state = cooldownRemaining > 0f ? GrappleState.Cooldown : GrappleState.Ready; }
-    }
-
-    private bool IsValidSurface(Collider c) => c != null && !c.isTrigger && c.transform != transform && !c.transform.IsChildOf(transform) && c.attachedRigidbody == null && c.GetComponentInParent<Health>() == null && c.GetComponentInParent<EnemyController>() == null && c.GetComponentInParent<ExpOrb>() == null && c.GetComponentInParent<TargetDummy>() == null && c.gameObject.isStatic;
-
-    private void Attach(Vector3 point, Vector3 normal)
-    {
-        anchorPoint = point; anchorNormal = normal;
-        Vector3 pivot = transform.position + GetPivotOffset();
-        ropeLength = Mathf.Max(swing.minRopeLength, Vector3.Distance(pivot, anchorPoint));
-        movement.SetExternalControl(true);
-        movement.SuppressGroundResponse(0.25f);
-        lastAttachFailureReason = "None";
-        attachedTime = 0f; jumpBlockUntil = Time.unscaledTime + 0.25f; state = GrappleState.Attached;
-        hookPosition = anchorPoint;
-        if (attachClip != null && audioSource != null) audioSource.PlayOneShot(attachClip);
-    }
-
-    private void Detach(bool applyBoost = true)
-    {
-        if (state != GrappleState.Attached) { BeginRetract(); return; }
-        Vector3 velocity = movement.Velocity;
-        if (applyBoost && velocity.magnitude > swing.releaseBoostMinSpeed)
-            velocity *= swing.releaseBoost;
-        movement.Velocity = velocity;
-        movement.SetExternalControl(false);
-        releaseAirControlRemaining = swing.releaseAirControlDuration;
-        movement.SetAirControlMultiplier(swing.releaseAirControlMultiplier);
-        movement.SuppressGroundResponse(swing.releaseAirControlDuration);
-        state = GrappleState.Retracting; cooldownRemaining = swing.grappleCooldown; jumpBlockUntil = Time.unscaledTime + 0.25f;
-        if (releaseClip != null && audioSource != null) audioSource.PlayOneShot(releaseClip, swing.releaseWhooshSpeed);
-        OnGrappleEnded?.Invoke();
-    }
-
-    private void StartCooldown() { cooldownRemaining = swing.grappleCooldown; if (state != GrappleState.Retracting) state = cooldownRemaining > 0f ? GrappleState.Cooldown : GrappleState.Ready; }
-    public bool ShouldSuppressJump => IsAttached || Time.unscaledTime < jumpBlockUntil;
-
-    private void UpdateCameraEffects(float dt)
-    {
-        float speed = movement.Velocity.magnitude;
-        float targetFov = baseFov + (IsAttached ? swing.maxFovBoost * Mathf.InverseLerp(swing.fovSpeedStart, swing.fovSpeedFull, speed) : 0f);
-        playerCamera.fieldOfView = Mathf.Lerp(playerCamera.fieldOfView, targetFov, 1f - Mathf.Exp(-swing.cameraEffectSmooth * dt));
-        Vector3 right = Vector3.ProjectOnPlane(playerCamera.transform.right, Vector3.up).normalized;
-        float targetRoll = state == GrappleState.Attached ? Mathf.Clamp(Vector3.Dot(movement.Velocity.normalized, right) * swing.maxCameraRoll, -swing.maxCameraRoll, swing.maxCameraRoll) : 0f;
-        cameraRoll = Mathf.Lerp(cameraRoll, targetRoll, 1f - Mathf.Exp(-swing.cameraEffectSmooth * dt));
-        Vector3 euler = playerCamera.transform.localEulerAngles;
-        playerCamera.transform.localRotation = Quaternion.Euler(euler.x, euler.y, -cameraRoll);
-    }
-
-    private void LateUpdate() { }
-
-    private Vector3 GetPivotOffset() => Vector3.up * (movement.Controller != null ? movement.Controller.height * 0.5f : 1f);
-    private void ResetToReady() { if (state == GrappleState.Attached) { movement?.SetExternalControl(false); StartCooldown(); } else state = GrappleState.Ready; }
-    public void ResetForRespawn()
-    {
-        movement?.SetExternalControl(false);
-        movement?.SetAirDragMultiplier(1f);
-        movement?.SetAirControlMultiplier(1f);
-        releaseAirControlRemaining = 0f;
-        grappleBufferRemaining = 0f;
-        missConsumed = false;
-        if (state == GrappleState.Attached) StartCooldown(); else state = cooldownRemaining > 0f ? GrappleState.Cooldown : GrappleState.Ready;
-        lastAttachFailureReason = "Respawn reset";
-    }
-    private void OnDisable() { ResetForRespawn(); }
-    private Transform FindChildTransform(string childName) { Transform[] children = GetComponentsInChildren<Transform>(true); for (int i = 0; i < children.Length; i++) if (children[i].name == childName) return children[i]; return null; }
-    private void OnDrawGizmosSelected() { if (state == GrappleState.Attached) { Gizmos.color = Color.cyan; Gizmos.DrawWireSphere(anchorPoint, ropeLength); } }
-    private void OnGUI()
-    {
-        if (!debugOverlay || movement == null) return;
-        GUI.Box(new Rect(10f, 10f, 250f, 118f), "Swing Debug (F3)");
-        GUI.Label(new Rect(20f, 34f, 230f, 18f), $"Speed: {movement.Velocity.magnitude:F1} m/s");
-        GUI.Label(new Rect(20f, 52f, 230f, 18f), $"Rope: {ropeLength:F1} m | Distance: {CurrentDistance:F1} m");
-        GUI.Label(new Rect(20f, 70f, 230f, 18f), $"Swinging: {(IsAttached ? "Yes" : "No")}");
-        GUI.Label(new Rect(20f, 88f, 230f, 18f), $"Tangential: {TangentialSpeed:F1} | Radial: {RadialSpeed:F1} m/s");
-    }
+    [SerializeField] private AudioSource audioSource; [SerializeField] private AudioClip attachClip,releaseClip,swingWhooshClip;
+    private readonly Hook left=new Hook(), right=new Hook(); private IInputProvider input; private PlayerMovement movement; private bool debugOverlay;
+    private float jumpBlockUntil, releaseAirControlRemaining, baseFov,cameraRoll, chainIdle; private int chainCount; private float peakSpeed,speedAtAttach,speedAtRelease;
+    private string lastAttachFailureReason="None"; private bool validAimTarget;
+    public Camera PlayerCamera {get=>playerCamera;set=>playerCamera=value;} public Transform Muzzle {get=>muzzle;set{muzzle=value;left.muzzle=value;}}
+    public event System.Action OnGrappleFired,OnGrappleEnded,OnGrappleMissed;
+    public GrappleState State=>left.state; public float CooldownRemaining=>Mathf.Max(left.cooldown,right.cooldown); public float CooldownDuration=>swing.grappleCooldown;
+    public bool IsPulling=>IsAttached&&input!=null&&input.PullHeld; public Vector3 AnchorPoint=>left.point; public Collider AnchorCollider=>left.collider; public Vector3 AnchorNormal=>left.normal;
+    public bool HasStoredTarget=>left.storedTarget; public bool HasValidAimTarget=>validAimTarget; public float RopeLength=>left.ropeLength; public float CurrentDistance=>Distance(left); public float TangentialSpeed=>Tangential(left); public float RadialSpeed=>Radial(left);
+    public float PlayerSpeed=>movement!=null?movement.Velocity.magnitude:0f; public float AnchorHeight=>left.point.y-transform.position.y; public bool IsAttached=>left.state==GrappleState.Attached||right.state==GrappleState.Attached;
+    public bool LeftAttached=>left.state==GrappleState.Attached; public bool RightAttached=>right.state==GrappleState.Attached; public GrappleState LeftState=>left.state; public GrappleState RightState=>right.state;
+    public float LeftRopeLength=>left.ropeLength; public float RightRopeLength=>right.ropeLength; public float LeftDistance=>Distance(left); public float RightDistance=>Distance(right);
+    public float LeftCooldown=>left.cooldown; public float RightCooldown=>right.cooldown; public bool DebugOverlay {get=>debugOverlay;set=>debugOverlay=value;}
+    public Vector3 HookPosition=>left.position; public Vector3 HookDirection=>left.state==GrappleState.Attached?left.normal:(left.position-left.origin).normalized; public float HookDistance=>Vector3.Distance(GetHookStart(left),left.position); public float FlightEtaMs=>left.state==GrappleState.Flying?Mathf.Max(0,left.flightDuration-left.flightElapsed)*1000f:0f;
+    public string FailureStatus=>left.wasMiss?"Miss":lastAttachFailureReason; public float InwardSpeed=>LeftAttached?Mathf.Max(0,Vector3.Dot(movement.Velocity,(left.point-Pivot()).normalized)):0f;
+    public float PullInput=>input!=null?Mathf.Clamp(input.Move.x,-1,1):0f; public float PullDirectionAngle{get;private set;} public Vector3 PullDirection{get;private set;}
+    public float RopeDrawProgress=>1f; public float MissFlick=>Flick(left); public float LeftMissFlick=>Flick(left); public float RightMissFlick=>Flick(right); public float RopeWidth=>swing.ropeWidth; public float MissFlickDegrees=>swing.missFlickDegrees;
+    public float MaxSpeed=>swing.maxSwingSpeed; public float LauncherScale=>launcherScale; public float PeakSpeed=>peakSpeed; public float SpeedAtAttach=>speedAtAttach; public float SpeedAtRelease=>speedAtRelease; public int ChainCount=>chainCount;
+    public string LastAttachFailureReason=>lastAttachFailureReason; public Transform LeftMuzzle=>muzzle; public Transform RightMuzzle=>rightMuzzle;
+    private void Awake(){ movement=GetComponent<PlayerMovement>(); input=GetComponent<IInputProvider>(); if(playerCamera==null)playerCamera=GetComponentInChildren<Camera>(); if(muzzle==null)muzzle=FindChildTransform("LeftWristHookAnchor"); if(muzzle==null)muzzle=FindChildTransform("LeftMuzzle"); if(rightMuzzle==null)rightMuzzle=FindChildTransform("RightWristHookAnchor"); if(rightMuzzle==null)rightMuzzle=CreateRuntimeAnchor("RightHandSlot","RightHand","RightWristHookAnchor"); if(muzzle!=null){muzzle.name="LeftWristHookAnchor";Transform leftHand=FindChildTransform("LeftHand");if(leftHand!=null&&muzzle.parent!=leftHand)muzzle.SetParent(leftHand,false);muzzle.localPosition=leftHookAnchorOffset;muzzle.localRotation=Quaternion.Euler(leftHookAnchorRotation);} if(rightMuzzle!=null){rightMuzzle.localPosition=rightHookAnchorOffset;rightMuzzle.localRotation=Quaternion.Euler(rightHookAnchorRotation);} left.muzzle=muzzle;right.muzzle=rightMuzzle;if(playerCamera!=null)baseFov=playerCamera.fieldOfView;if(audioSource==null)audioSource=GetComponent<AudioSource>();if(input==null||movement==null||playerCamera==null)enabled=false; }
+    private void Update(){float udt=Time.unscaledDeltaTime,dt=Time.deltaTime; TickHook(left,input.LeftGrappleHeld,GetHookStart(left),dt,udt);TickHook(right,input.RightGrappleHeld,GetHookStart(right),dt,udt);
+      if(releaseAirControlRemaining>0f){releaseAirControlRemaining=Mathf.Max(0,releaseAirControlRemaining-dt);if(releaseAirControlRemaining<=0)movement.SetAirControlMultiplier(1f);}
+      if(!IsAttached){chainIdle+=udt;if(chainCount>0)peakSpeed=Mathf.Max(peakSpeed,PlayerSpeed);if(chainIdle>=swing.chainResetSeconds){chainCount=0;peakSpeed=0;} } else {chainIdle=0;peakSpeed=Mathf.Max(peakSpeed,PlayerSpeed);}
+      validAimTarget=FindHookTarget(out _);UpdateCameraEffects(dt);}
+    private void TickHook(Hook h,bool held,Vector3 hand,float dt,float udt){h.cooldown=Mathf.Max(0,h.cooldown-udt);h.missElapsed=Mathf.Max(0,h.missElapsed-dt);if(!held)h.missConsumed=false;
+      if(held&&!h.missConsumed&&(h.state==GrappleState.Ready||h.state==GrappleState.Cooldown&&h.cooldown<=0)){if(FindHookTarget(out RaycastHit hit))Fire(h,hit,true);else Fire(h,default,false);}
+      if(!held&&(h.state==GrappleState.Flying||h.state==GrappleState.Attached))Detach(h);
+      if(h.state==GrappleState.Flying){h.flightElapsed+=dt;float t=Mathf.Clamp01(h.flightElapsed/h.flightDuration);h.position=Vector3.Lerp(h.origin,h.point,t);if(t>=1){if(h.targetHit&&held)Attach(h);else BeginRetract(h);}}
+      else if(h.state==GrappleState.Retracting){h.position=Vector3.MoveTowards(h.position,hand,swing.retractSpeed*dt);if((h.position-hand).sqrMagnitude<.0025f)h.state=h.cooldown>0?GrappleState.Cooldown:GrappleState.Ready;}
+      if(h.state==GrappleState.Attached){h.attachedTime+=dt;if(h.attachedTime>=swing.maxAttachSeconds)Detach(h);}}
+    private bool FindHookTarget(out RaycastHit chosen){Ray ray=new Ray(playerCamera.transform.position,playerCamera.transform.forward);if(Physics.Raycast(ray,out chosen,swing.maxRange,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)&&Valid(chosen.collider))return true;if(Physics.SphereCast(ray,.3f,out chosen,swing.maxRange,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)&&Valid(chosen.collider)&&Vector3.Distance(chosen.point,ray.GetPoint(chosen.distance))<=.5f)return true;chosen=default;return false;}
+    private bool Valid(Collider c)=>c!=null&&!c.isTrigger&&c.transform!=transform&&!c.transform.IsChildOf(transform)&&c.attachedRigidbody==null&&c.GetComponentInParent<Health>()==null&&c.GetComponentInParent<EnemyController>()==null&&c.GetComponentInParent<ExpOrb>()==null&&c.GetComponentInParent<TargetDummy>()==null&&c.gameObject.isStatic;
+    private void Fire(Hook h,RaycastHit hit,bool valid){h.wasMiss=!valid;h.targetHit=valid;h.missConsumed=!valid;h.storedTarget=true;if(!valid)h.missElapsed=swing.missFlickSeconds;h.origin=GetHookStart(h);h.position=h.origin;if(valid){h.point=hit.point;h.normal=hit.normal;h.collider=hit.collider;}else{h.point=playerCamera.transform.position+playerCamera.transform.forward*swing.maxRange;h.normal=-playerCamera.transform.forward;h.collider=null;lastAttachFailureReason="Miss";}float d=Vector3.Distance(h.origin,h.point);h.flightDuration=Mathf.Max(swing.minFlightTime,d/Mathf.Max(.01f,swing.hookSpeed));h.flightElapsed=0;h.state=GrappleState.Flying;OnGrappleFired?.Invoke();if(!valid)OnGrappleMissed?.Invoke();}
+    private void Attach(Hook h){h.ropeLength=Mathf.Max(swing.minRopeLength,Vector3.Distance(Pivot(),h.point));h.state=GrappleState.Attached;h.attachedTime=0;h.position=h.point;movement.SetExternalControl(true);movement.SuppressGroundResponse(.25f);jumpBlockUntil=Time.unscaledTime+.25f;lastAttachFailureReason="None";speedAtAttach=PlayerSpeed;chainCount++;peakSpeed=Mathf.Max(peakSpeed,speedAtAttach);if(attachClip!=null&&audioSource!=null)audioSource.PlayOneShot(attachClip);}
+    private void Detach(Hook h){bool attached=h.state==GrappleState.Attached;h.cooldown=swing.grappleCooldown;h.state=GrappleState.Retracting;if(attached){speedAtRelease=PlayerSpeed;if(!AnyAttached()&&speedAtRelease>swing.releaseBoostMinSpeed)movement.Velocity*=swing.releaseBoost;movement.SetExternalControl(AnyAttached());releaseAirControlRemaining=swing.releaseAirControlDuration;movement.SetAirControlMultiplier(swing.releaseAirControlMultiplier);movement.SuppressGroundResponse(swing.releaseAirControlDuration);jumpBlockUntil=Time.unscaledTime+.25f;if(releaseClip!=null&&audioSource!=null)audioSource.PlayOneShot(releaseClip,swing.releaseWhooshSpeed);OnGrappleEnded?.Invoke();}}
+    private void BeginRetract(Hook h){h.cooldown=swing.grappleCooldown;h.state=GrappleState.Retracting;}
+    private void StepSwing(float dt){Vector3 velocity=movement.Velocity;Vector2 axis=input.Move;Transform cam=playerCamera.transform;int nsteps=Mathf.Clamp(Mathf.CeilToInt(dt*120),1,8);float step=dt/nsteps;PullDirection=Vector3.zero;PullDirectionAngle=0;
+      for(int s=0;s<nsteps;s++){velocity+=Physics.gravity*swing.swingGravityMultiplier*step;Vector3 avg=AverageDirection();Vector3 lateral=Vector3.ProjectOnPlane(cam.right*axis.x,avg);if(lateral.sqrMagnitude>.0001f)velocity+=lateral.normalized*swing.swingLateralAccel*step;Vector3 forward=Vector3.ProjectOnPlane(cam.forward*axis.y,avg);if(forward.sqrMagnitude>.0001f)velocity+=forward.normalized*swing.swingForwardAccel*step;
+        if(input.PullHeld){foreach(Hook h in AttachedHooks()){h.ropeLength=Mathf.Max(swing.minRopeLength,h.ropeLength-swing.reelSpeed*step);}Vector3 toward=-avg;velocity+=toward*swing.reelPullAccel*step;PullDirection=toward;}
+        velocity=ApplyLinearDrag(velocity,step,1f);Vector3 pivot=Pivot()+velocity*step;
+        foreach(Hook h in AttachedHooks()){Vector3 radial=pivot-h.point;float dist=radial.magnitude;if(dist>h.ropeLength&&dist>.0001f){Vector3 normal=radial/dist;float outward=Vector3.Dot(velocity,normal);if(outward>0)velocity-=normal*outward;pivot=h.point+normal*h.ropeLength;}}
+        movement.Velocity=velocity;movement.MoveSwing(pivot-Pivot());velocity=movement.Velocity;
+        for(int pass=0;pass<4;pass++){bool corrected=false;foreach(Hook h in AttachedHooks()){Vector3 radial=Pivot()-h.point;float dist=radial.magnitude;if(dist>h.ropeLength&&dist>.0001f){Vector3 normal=radial/dist;float outward=Vector3.Dot(velocity,normal);if(outward>0)velocity-=normal*outward;movement.Velocity=velocity;movement.MoveSwing(h.point+normal*h.ropeLength-Pivot());velocity=movement.Velocity;corrected=true;}}if(!corrected)break;}}
+      movement.Velocity=Vector3.ClampMagnitude(velocity,swing.maxSwingSpeed);peakSpeed=Mathf.Max(peakSpeed,PlayerSpeed);if(swingWhooshClip!=null&&audioSource!=null&&PlayerSpeed>12&&!audioSource.isPlaying)audioSource.PlayOneShot(swingWhooshClip,Mathf.Clamp01(PlayerSpeed/30f));}
+    private void FixedUpdate(){if(IsAttached)StepSwing(Time.fixedDeltaTime);}
+    private Vector3 ApplyLinearDrag(Vector3 v,float dt,float strength){return v*Mathf.Max(0f,1f-swing.swingAirDrag*strength*dt);}
+    private Vector3 AverageDirection(){Vector3 sum=Vector3.zero;int count=0;foreach(Hook h in AttachedHooks()){Vector3 d=(Pivot()-h.point).normalized;sum+=d;count++;}return count>0&&sum.sqrMagnitude>.001f?sum.normalized:Vector3.up;}
+    private System.Collections.Generic.IEnumerable<Hook> AttachedHooks(){if(LeftAttached)yield return left;if(RightAttached)yield return right;} private bool AnyAttached()=>LeftAttached||RightAttached;
+    private float Distance(Hook h)=>h.state==GrappleState.Attached?Vector3.Distance(Pivot(),h.point):Vector3.Distance(GetHookStart(h),h.position); private float Tangential(Hook h)=>h.state==GrappleState.Attached?Vector3.ProjectOnPlane(movement.Velocity,(Pivot()-h.point).normalized).magnitude:0; private float Radial(Hook h)=>h.state==GrappleState.Attached?Vector3.Dot(movement.Velocity,(Pivot()-h.point).normalized):0;
+    private float Flick(Hook h)=>swing.missFlickSeconds<=0?0:Mathf.Clamp01(h.missElapsed/swing.missFlickSeconds); private Vector3 Pivot()=>transform.position+GetPivotOffset(); private Vector3 GetHookStart(Hook h)=>h.muzzle!=null?h.muzzle.position:transform.position;
+    private Transform CreateRuntimeAnchor(string slotName,string handName,string anchorName){Transform slot=FindChildTransform(slotName);Transform hand=slot!=null?slot.Find(handName):null;if(hand==null)return null;Transform anchor=new GameObject(anchorName).transform;anchor.SetParent(hand,false);return anchor;}
+    private Vector3 GetPivotOffset()=>Vector3.up*(movement!=null&&movement.Controller!=null?movement.Controller.height*.5f:1f); private Transform FindChildTransform(string n){foreach(Transform t in GetComponentsInChildren<Transform>(true))if(t.name==n)return t;return null;}
+    private void UpdateCameraEffects(float dt){float sp=PlayerSpeed;float fov=baseFov+(IsAttached?swing.maxFovBoost*Mathf.InverseLerp(swing.fovSpeedStart,swing.fovSpeedFull,sp):0);playerCamera.fieldOfView=Mathf.Lerp(playerCamera.fieldOfView,fov,1-Mathf.Exp(-swing.cameraEffectSmooth*dt));Vector3 r=Vector3.ProjectOnPlane(playerCamera.transform.right,Vector3.up).normalized;float roll=IsAttached?Mathf.Clamp(Vector3.Dot(movement.Velocity.normalized,r)*swing.maxCameraRoll,-swing.maxCameraRoll,swing.maxCameraRoll):0;cameraRoll=Mathf.Lerp(cameraRoll,roll,1-Mathf.Exp(-swing.cameraEffectSmooth*dt));Vector3 e=playerCamera.transform.localEulerAngles;playerCamera.transform.localRotation=Quaternion.Euler(e.x,e.y,-cameraRoll);}
+    public bool ShouldSuppressJump=>IsAttached||Time.unscaledTime<jumpBlockUntil;
+    public void ResetForRespawn(){movement?.SetExternalControl(false);movement?.SetAirControlMultiplier(1);ResetHook(left);ResetHook(right);releaseAirControlRemaining=0;lastAttachFailureReason="Respawn reset";}
+    private void ResetHook(Hook h){h.state=GrappleState.Ready;h.cooldown=0;h.attachedTime=0;h.missElapsed=0;h.storedTarget=false;}
+    private void OnDisable(){ResetForRespawn();}
+    private void OnDrawGizmosSelected(){if(muzzle!=null){Gizmos.color=Color.cyan;Gizmos.DrawWireSphere(muzzle.position,.035f);}if(rightMuzzle!=null){Gizmos.color=Color.magenta;Gizmos.DrawWireSphere(rightMuzzle.position,.035f);}if(left.state==GrappleState.Attached){Gizmos.color=Color.cyan;Gizmos.DrawWireSphere(left.point,left.ropeLength);}if(right.state==GrappleState.Attached){Gizmos.color=Color.magenta;Gizmos.DrawWireSphere(right.point,right.ropeLength);}}
+    public GrappleState GetState(bool isLeft)=>isLeft?left.state:right.state; public bool IsHookAttached(bool isLeft)=> (isLeft?left:right).state==GrappleState.Attached; public Vector3 GetHookPoint(bool isLeft)=>(isLeft?left:right).point; public Vector3 GetHookPosition(bool isLeft)=>(isLeft?left:right).position; public Vector3 GetHookDirection(bool isLeft){Hook h=isLeft?left:right;return h.state==GrappleState.Attached?h.normal:(h.position-h.origin).normalized;} public float GetHookRopeLength(bool isLeft)=>(isLeft?left:right).ropeLength; public float GetHookDistance(bool isLeft)=>Distance(isLeft?left:right); public Transform GetHookMuzzle(bool isLeft)=>isLeft?muzzle:rightMuzzle; public bool HasHookTarget(bool isLeft)=>(isLeft?left:right).storedTarget; public float GetHookMissFlick(bool isLeft)=>Flick(isLeft?left:right);
+    private void LateUpdate(){}
 }

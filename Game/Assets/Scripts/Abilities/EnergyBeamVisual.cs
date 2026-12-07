@@ -4,24 +4,32 @@ using UnityEngine;
 /// Renders the Energy Beam using a single reused LineRenderer and a tiny impact marker.
 /// Reads state from AbilitySystem only; zero per-frame allocations.
 /// </summary>
+[DefaultExecutionOrder(100)]
 public sealed class EnergyBeamVisual : MonoBehaviour
 {
     [Header("References")]
     [SerializeField] private AbilitySystem abilitySystem;
     [SerializeField] private Transform muzzleTransform;
     [SerializeField] private Material beamMaterial;
+    [SerializeField] private float handStartDepth = 0.8f;
+    [SerializeField] private Vector3 handStartScreenOffset;
 
     [Header("Beam Width & Pulse (PROVISIONAL)")]
-    [SerializeField] private float coreWidth = 0.06f;
-    [SerializeField] private float glowWidth = 0.16f;
+    [SerializeField] private float coreWidth = 0.03f;
+    [SerializeField] private float glowWidth = 0.07f;
     [SerializeField] private float pulseAmplitude = 0.015f;
     [SerializeField] private float pulseSpeed = 24f;
 
     [Header("Muzzle Glow (PROVISIONAL)")]
     [SerializeField] private float muzzleGlowSize = 0.12f;
 
+#if UNITY_EDITOR
+    [Header("TEMP Diagnostic")]
+    [SerializeField] private bool debugLogBeamPositions;
+#endif
+
     [Header("Impact Marker & Sparks (PROVISIONAL)")]
-    [SerializeField] private float impactMarkerSize = 0.42f;
+    [SerializeField] private float impactMarkerSize = 0.22f;
     [SerializeField] private float flickerSpeed = 22f;
     [SerializeField] private int sparkPoolSize = 8;
     [SerializeField] private float sparkSize = 0.08f;
@@ -51,6 +59,9 @@ public sealed class EnergyBeamVisual : MonoBehaviour
     private Spark[] sparkPool;
     private int nextSparkIndex;
     private float sparkSpawnTimer;
+#if UNITY_EDITOR
+    private bool wasFiringLastFrame;
+#endif
 
     public AbilitySystem AbilitySystemRef
     {
@@ -112,7 +123,9 @@ public sealed class EnergyBeamVisual : MonoBehaviour
     private void SetupLineRenderers()
     {
         glowLineRenderer = CreateBeamLine("EnergyBeamGlow", glowColor);
+        glowLineRenderer.sortingOrder = 1;
         coreLineRenderer = CreateBeamLine("EnergyBeamCore", coreColor);
+        coreLineRenderer.sortingOrder = 2;
     }
 
     private GameObject CreateUnlitCube(string cubeName, float size, Color color, out Renderer rend)
@@ -190,6 +203,9 @@ public sealed class EnergyBeamVisual : MonoBehaviour
             }
 
             sparkSpawnTimer = 0f;
+#if UNITY_EDITOR
+            wasFiringLastFrame = false;
+#endif
             return;
         }
 
@@ -207,16 +223,37 @@ public sealed class EnergyBeamVisual : MonoBehaviour
         float currentGlowWidth = Mathf.Max(0.02f, glowWidth + pulse);
         float currentCoreWidth = Mathf.Max(0.01f, coreWidth + pulse * 0.5f);
 
+        Camera handCamera = abilitySystem.PlayerCamera != null ? abilitySystem.PlayerCamera : Camera.main;
         Vector3 startPos = muzzleTransform.position;
+        if (handCamera != null)
+        {
+            Vector3 viewport = handCamera.WorldToViewportPoint(startPos);
+            startPos = handCamera.ViewportToWorldPoint(new Vector3(viewport.x, viewport.y, handStartDepth)) + handStartScreenOffset;
+        }
         Vector3 endPos = abilitySystem.LastEndPoint;
 
+#if UNITY_EDITOR
+        if (debugLogBeamPositions && !wasFiringLastFrame)
+        {
+            Camera cam = abilitySystem.PlayerCamera != null ? abilitySystem.PlayerCamera : Camera.main;
+            if (cam != null)
+            {
+                Vector3 camPos = cam.transform.position;
+                Vector3 muzzleScreen = cam.WorldToScreenPoint(startPos);
+                Vector3 endScreen = cam.WorldToScreenPoint(endPos);
+                Debug.Log($"[TEMP EnergyBeam] Cam={camPos} | Muzzle={startPos} (screen={muzzleScreen}) | End={endPos} (screen={endScreen})");
+            }
+        }
+        wasFiringLastFrame = true;
+#endif
+
         glowLineRenderer.startWidth = currentGlowWidth;
-        glowLineRenderer.endWidth = currentGlowWidth * 0.85f;
+        glowLineRenderer.endWidth = currentGlowWidth * 1.2f;
         glowLineRenderer.SetPosition(0, startPos);
         glowLineRenderer.SetPosition(1, endPos);
 
         coreLineRenderer.startWidth = currentCoreWidth;
-        coreLineRenderer.endWidth = currentCoreWidth * 0.85f;
+        coreLineRenderer.endWidth = currentCoreWidth * 1.2f;
         coreLineRenderer.SetPosition(0, startPos);
         coreLineRenderer.SetPosition(1, endPos);
 
@@ -241,7 +278,7 @@ public sealed class EnergyBeamVisual : MonoBehaviour
         if (showImpact)
         {
             impactMarker.transform.position = abilitySystem.LastHitPoint;
-            impactMarker.transform.localScale = Vector3.one * (impactMarkerSize + pulse * 1.5f);
+            impactMarker.transform.localScale = Vector3.one * (impactMarkerSize + pulse * 0.5f);
             sharedPropertyBlock.SetColor(ColorId, flickerColor);
             impactRenderer.SetPropertyBlock(sharedPropertyBlock);
 

@@ -59,6 +59,7 @@ public static partial class CreateTestArena
             light.type = LightType.Directional;
             light.color = Hex("#D9C9A3");
             light.intensity = 1.1f;
+            if (ruinedCity) light.shadows = LightShadows.None;
             lightObject.transform.rotation = Quaternion.Euler(42f, -35f, 0f);
 
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
@@ -98,7 +99,7 @@ public static partial class CreateTestArena
             player.GetComponent<PlayerMovement>().MovementCamera = cameraObject.transform;
             cameraObject.AddComponent<PixelRenderController>();
             Transform rightHandMuzzle = CreateHandsRig(cameraObject.transform);
-            Transform leftHandMuzzle = cameraObject.transform.Find("HandsRig/LeftHandSlot/LeftHand/LeftMuzzle");
+            Transform leftHandMuzzle = cameraObject.transform.Find("HandsRig/LeftHandSlot/LeftHand/LeftWristHookAnchor");
             GrappleSystem grappleSystem = player.AddComponent<GrappleSystem>();
             grappleSystem.PlayerCamera = cameraObject.GetComponent<Camera>();
             grappleSystem.Muzzle = leftHandMuzzle;
@@ -174,7 +175,7 @@ public static partial class CreateTestArena
                 EnsureBuildSettingsScene(outputPath);
                 EnsureBuildSettingsScene("Assets/Scenes/SwingArena.unity");
                 cityTimer.Stop();
-                Debug.Log($"RuinedCity generated | seed={citySeed} | buildings={cityBuildingCount} | estimatedTriangles={cityColliderCount * 12L} | colliders={cityColliderCount} | hookCoverage={cityCoverage:P1} | generation={cityTimer.ElapsedMilliseconds}ms");
+                Debug.Log($"RuinedCity generated | seed={citySeed} | buildings={cityBuildingCount} | estimatedRenderBatches={cityRenderBatches} | shadows=off | lights=1 directional, 0 per-building | colliders={cityColliderCount} | hookCoverage={cityCoverage:P1} | generation={cityTimer.ElapsedMilliseconds}ms");
             }
             EditorSceneManager.OpenScene(outputPath, OpenSceneMode.Single);
         }
@@ -313,17 +314,22 @@ public static partial class CreateTestArena
         handsRig.RightHandSlot = rightSlot.transform;
         AttachVisualChild(rightSlot.transform, VoxelModelBuilder.RightHandPrefabPath, "RightHand", Vector3.zero);
 
-        GameObject leftMuzzle = new GameObject("LeftMuzzle");
+        GameObject leftMuzzle = new GameObject("LeftWristHookAnchor");
         Transform leftHandMesh = leftSlot.transform.Find("LeftHand");
         leftMuzzle.transform.SetParent(leftHandMesh != null ? leftHandMesh : leftSlot.transform, false);
-        leftMuzzle.transform.localPosition = new Vector3(0f, 0.02f, 0.14f);
+        leftMuzzle.transform.localPosition = new Vector3(0f, 0.035f, 0.045f);
         leftMuzzle.transform.localRotation = Quaternion.identity;
 
-        GameObject rightMuzzle = new GameObject("RightHandMuzzle");
-        rightMuzzle.transform.SetParent(rightSlot.transform, false);
-        rightMuzzle.transform.localPosition = new Vector3(0f, 0.02f, 0.25f);
+        GameObject rightMuzzle = new GameObject("RightWristHookAnchor");
+        Transform rightHandMesh = rightSlot.transform.Find("RightHand");
+        rightMuzzle.transform.SetParent(rightHandMesh != null ? rightHandMesh : rightSlot.transform, false);
+        rightMuzzle.transform.localPosition = new Vector3(0f, 0.035f, 0.045f);
         rightMuzzle.transform.localRotation = Quaternion.identity;
-        return rightMuzzle.transform;
+        GameObject rightBeamMuzzle = new GameObject("RightHandMuzzle");
+        rightBeamMuzzle.transform.SetParent(rightHandMesh != null ? rightHandMesh : rightSlot.transform, false);
+        rightBeamMuzzle.transform.localPosition = new Vector3(0f, 0.02f, 0.25f);
+        rightBeamMuzzle.transform.localRotation = Quaternion.identity;
+        return rightBeamMuzzle.transform;
     }
 
     private static EnergyBeamData GetOrCreateEnergyBeamData()

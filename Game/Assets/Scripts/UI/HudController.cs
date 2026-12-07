@@ -12,6 +12,7 @@ public sealed class HudController : MonoBehaviour
     [SerializeField] private LevelSystem levelSystem;
     [SerializeField] private WaveManager waveManager;
     [SerializeField] private GrappleSystem grappleSystem;
+    [SerializeField] private AbilitySystem abilitySystem;
     [SerializeField] private UpgradeSystem upgradeSystem;
     [SerializeField] private Camera targetCamera;
 
@@ -24,6 +25,8 @@ public sealed class HudController : MonoBehaviour
     [SerializeField] private Vector2 healthBarSize = new Vector2(160f, 16f);
     [SerializeField] private Vector2 expBarPosition = new Vector2(0f, 32f);
     [SerializeField] private Vector2 expBarSize = new Vector2(160f, 12f);
+    [SerializeField] private Vector2 heatBarPosition = new Vector2(0f, 48f);
+    [SerializeField] private Vector2 heatBarSize = new Vector2(160f, 8f);
     [SerializeField] private Vector2 wavePanelPosition = new Vector2(0f, -10f);
     [SerializeField] private Vector2 wavePanelSize = new Vector2(180f, 20f);
     [SerializeField] private Vector2 grapplePanelPosition = new Vector2(-12f, 12f);
@@ -41,6 +44,9 @@ public sealed class HudController : MonoBehaviour
     private static readonly Color HealthBgColor = Hex("#8C2F39");
     private static readonly Color ExpFillColor = Hex("#4FE3D5");
     private static readonly Color ExpBgColor = Hex("#0E5A66");
+    private static readonly Color HeatNormalColor = Hex("#4FE3D5");
+    private static readonly Color HeatWarnColor = Hex("#FFB03B");
+    private static readonly Color HeatOverheatColor = Hex("#E8553A");
     private static readonly Color GrappleReadyColor = Hex("#4FE3D5");
     private static readonly Color GrappleCooldownColor = Hex("#727889");
 
@@ -49,10 +55,13 @@ public sealed class HudController : MonoBehaviour
     private Image healthFill;
     private Text healthText;
     private Image expFill;
+    private Image heatFill;
+    private Text overheatText;
     private Text levelText;
     private Text waveText;
     private Image grappleFill;
     private Text grappleText;
+    private Image crosshairImage;
     private GameObject upgradePanel;
     private readonly Text[] upgradeTitles = new Text[3];
     private readonly Text[] upgradeDescriptions = new Text[3];
@@ -65,6 +74,14 @@ public sealed class HudController : MonoBehaviour
     private int lastIntermissionTenths = -1;
     private GrappleSystem.GrappleState lastGrappleState = (GrappleSystem.GrappleState)(-1);
     private float lastGrappleFill = -1f;
+    private float lastHeat01 = -1f;
+    private bool lastOverheated;
+
+    public AbilitySystem AbilitySystemRef
+    {
+        get => abilitySystem;
+        set => abilitySystem = value;
+    }
 
     public void Configure(
         Health health,
@@ -154,6 +171,7 @@ public sealed class HudController : MonoBehaviour
     {
         UpdateWaveDisplay();
         UpdateGrappleDisplay();
+        UpdateHeatDisplay();
 
         if (upgradePanel != null && upgradePanel.activeSelf && !HasActiveChoices())
         {
@@ -178,6 +196,7 @@ public sealed class HudController : MonoBehaviour
         UpdateExpDisplay();
         UpdateWaveDisplay();
         UpdateGrappleDisplay();
+        UpdateHeatDisplay();
         HandleChoicesChanged(upgradeSystem != null ? upgradeSystem.CurrentChoices : null);
     }
 
@@ -244,8 +263,9 @@ public sealed class HudController : MonoBehaviour
         if (grappleSystem == null || grappleFill == null || grappleText == null) return;
 
         GrappleSystem.GrappleState state = grappleSystem.State;
+        if (crosshairImage != null) crosshairImage.color = grappleSystem.HasValidAimTarget ? GrappleReadyColor : TextColor;
         float fill = 1f;
-        if (state == GrappleSystem.GrappleState.Cooldown && grappleSystem.CooldownDuration > 0f)
+        if ((state == GrappleSystem.GrappleState.Cooldown || state == GrappleSystem.GrappleState.Retracting) && grappleSystem.CooldownDuration > 0f)
         {
             fill = 1f - Mathf.Clamp01(grappleSystem.CooldownRemaining / grappleSystem.CooldownDuration);
         }
@@ -265,15 +285,57 @@ public sealed class HudController : MonoBehaviour
                 grappleFill.color = GrappleReadyColor;
                 grappleText.text = "GRAPPLE READY";
                 break;
-            case GrappleSystem.GrappleState.Attached:
-            case GrappleSystem.GrappleState.Pulling:
+            case GrappleSystem.GrappleState.Flying:
                 grappleFill.color = GrappleReadyColor;
-                grappleText.text = "PULLING";
+                grappleText.text = "FLYING";
+                break;
+            case GrappleSystem.GrappleState.Attached:
+                grappleFill.color = GrappleReadyColor;
+                grappleText.text = "SWINGING";
+                break;
+            case GrappleSystem.GrappleState.Retracting:
+                grappleFill.color = GrappleCooldownColor;
+                grappleText.text = "COOLDOWN";
                 break;
             case GrappleSystem.GrappleState.Cooldown:
                 grappleFill.color = GrappleCooldownColor;
                 grappleText.text = "COOLDOWN";
                 break;
+        }
+    }
+
+    private void UpdateHeatDisplay()
+    {
+        if (abilitySystem == null || heatFill == null) return;
+
+        float heat = Mathf.Clamp01(abilitySystem.Heat01);
+        bool overheated = abilitySystem.IsOverheated;
+
+        if (overheated == lastOverheated && Mathf.Abs(heat - lastHeat01) < 0.005f)
+        {
+            return;
+        }
+
+        lastHeat01 = heat;
+        lastOverheated = overheated;
+        heatFill.fillAmount = heat;
+
+        if (overheated)
+        {
+            heatFill.color = HeatOverheatColor;
+        }
+        else if (heat >= 0.8f)
+        {
+            heatFill.color = HeatWarnColor;
+        }
+        else
+        {
+            heatFill.color = HeatNormalColor;
+        }
+
+        if (overheatText != null && overheatText.gameObject.activeSelf != overheated)
+        {
+            overheatText.gameObject.SetActive(overheated);
         }
     }
 
@@ -334,6 +396,12 @@ public sealed class HudController : MonoBehaviour
         expFill = CreateFillBar(expPanel, ExpBgColor, ExpFillColor);
         levelText = CreateText(expPanel, "LevelText", "LV 1", 9, TextAnchor.MiddleLeft, TextColor, new Vector2(4f, 0f));
 
+        // 2b. Energy Beam Heat Bar (bottom-center, above EXP bar)
+        RectTransform heatPanel = CreateBorderedPanel(root, "HeatPanel", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), heatBarPosition, heatBarSize, PanelDark);
+        heatFill = CreateFillBar(heatPanel, PanelMid, HeatNormalColor);
+        overheatText = CreateText(heatPanel, "OverheatText", "OVERHEAT", 8, TextAnchor.MiddleCenter, TextColor);
+        overheatText.gameObject.SetActive(false);
+
         // 3. Wave Info (top-center)
         RectTransform wavePanel = CreateBorderedPanel(root, "WavePanel", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), wavePanelPosition, wavePanelSize, PanelDark);
         waveText = CreateText(wavePanel, "WaveText", "WAVE READY", 10, TextAnchor.MiddleCenter, TextColor);
@@ -350,9 +418,9 @@ public sealed class HudController : MonoBehaviour
         crossRt.anchorMin = new Vector2(0.5f, 0.5f);
         crossRt.anchorMax = new Vector2(0.5f, 0.5f);
         crossRt.sizeDelta = new Vector2(crosshairSize, crosshairSize);
-        Image crossImg = crosshairGo.AddComponent<Image>();
-        crossImg.color = TextColor;
-        crossImg.raycastTarget = false;
+        crosshairImage = crosshairGo.AddComponent<Image>();
+        crosshairImage.color = TextColor;
+        crosshairImage.raycastTarget = false;
 
         // 6. Level-up Choice Panel (center, hidden by default)
         RectTransform upgRt = CreateBorderedPanel(root, "UpgradePanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, upgradePanelSize, PanelDark);

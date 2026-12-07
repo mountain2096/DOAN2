@@ -24,6 +24,7 @@ public sealed class PixelRenderController : MonoBehaviour
 
     public int InternalWidth => internalWidth;
     public int InternalHeight => internalHeight;
+    public Camera DisplayCamera => displayCamera;
 
     public bool Enabled
     {
