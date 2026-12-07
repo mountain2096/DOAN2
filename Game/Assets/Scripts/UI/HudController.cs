@@ -61,6 +61,10 @@ public sealed class HudController : MonoBehaviour
     private Text waveText;
     private Image grappleFill;
     private Text grappleText;
+    private Image gasFill;
+    private Text gasText;
+    private GasTank gasTank;
+    private AirDash airDash;
     private Image crosshairImage;
     private GameObject upgradePanel;
     private readonly Text[] upgradeTitles = new Text[3];
@@ -76,6 +80,7 @@ public sealed class HudController : MonoBehaviour
     private float lastGrappleFill = -1f;
     private float lastHeat01 = -1f;
     private bool lastOverheated;
+    private int lastGasTenths = -1;
 
     public AbilitySystem AbilitySystemRef
     {
@@ -102,6 +107,8 @@ public sealed class HudController : MonoBehaviour
         levelSystem = level;
         waveManager = waves;
         grappleSystem = grapple;
+        airDash = grappleSystem != null ? grappleSystem.GetComponent<AirDash>() : null;
+        gasTank = grappleSystem != null ? grappleSystem.GetComponent<GasTank>() : null;
         upgradeSystem = upgrades;
         targetCamera = cam;
 
@@ -127,6 +134,9 @@ public sealed class HudController : MonoBehaviour
                 hudFont = Resources.GetBuiltinResource<Font>("Arial.ttf");
             }
         }
+
+        if (airDash == null && grappleSystem != null) airDash = grappleSystem.GetComponent<AirDash>();
+        if (gasTank == null && grappleSystem != null) gasTank = grappleSystem.GetComponent<GasTank>();
 
         BuildHud();
     }
@@ -171,11 +181,30 @@ public sealed class HudController : MonoBehaviour
     {
         UpdateWaveDisplay();
         UpdateGrappleDisplay();
+        UpdateGasDisplay();
         UpdateHeatDisplay();
 
         if (upgradePanel != null && upgradePanel.activeSelf && !HasActiveChoices())
         {
             upgradePanel.SetActive(false);
+        }
+    }
+
+    private void UpdateGasDisplay()
+    {
+        if (gasFill == null || gasTank == null) return;
+        float ratio = gasTank.Normalized;
+        gasFill.fillAmount = ratio;
+        bool warning = ratio <= .25f || gasTank.LockedOut;
+        gasFill.color = warning && Time.unscaledTime % .5f < .25f ? HeatOverheatColor : ExpFillColor;
+        if (gasText != null)
+        {
+            int tenths = Mathf.RoundToInt(gasTank.Gas * 10f);
+            if (tenths != lastGasTenths)
+            {
+                lastGasTenths = tenths;
+                gasText.text = gasTank.LockedOut ? "GAS LOCK" : $"GAS {Mathf.CeilToInt(gasTank.Gas)}";
+            }
         }
     }
 
@@ -410,6 +439,15 @@ public sealed class HudController : MonoBehaviour
         RectTransform grapplePanel = CreateBorderedPanel(root, "GrapplePanel", new Vector2(1f, 0f), new Vector2(1f, 0f), grapplePanelPosition, grapplePanelSize, PanelDark);
         grappleFill = CreateFillBar(grapplePanel, PanelMid, GrappleReadyColor);
         grappleText = CreateText(grapplePanel, "GrappleText", "GRAPPLE READY", 9, TextAnchor.MiddleCenter, TextColor);
+
+        RectTransform gasPanel = CreateBorderedPanel(root, "GasPanel", new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-128f, 12f), new Vector2(82f, 8f), PanelDark);
+        gasFill = CreateFillBar(gasPanel, PanelMid, ExpFillColor);
+        gasText = CreateText(root, "GasStatus", "GAS 100", 8, TextAnchor.MiddleRight, TextColor);
+        RectTransform gasTextRt = gasText.rectTransform;
+        gasTextRt.anchorMin = gasTextRt.anchorMax = new Vector2(1f, 0f);
+        gasTextRt.pivot = new Vector2(1f, 0f);
+        gasTextRt.anchoredPosition = new Vector2(-128f, 20f);
+        gasTextRt.sizeDelta = new Vector2(82f, 12f);
 
         // 5. Crosshair (PROVISIONAL, center dot)
         GameObject crosshairGo = new GameObject("Crosshair");

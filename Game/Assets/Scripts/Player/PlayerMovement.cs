@@ -13,6 +13,7 @@ public sealed class PlayerMovement : MonoBehaviour
     private CharacterController controller;
     private IInputProvider input;
     private GrappleSystem grappleSystem;
+    private AirDash airDash;
     private Vector3 velocity;
     private bool externalControl;
     private float speedMultiplier = 1f;
@@ -20,6 +21,7 @@ public sealed class PlayerMovement : MonoBehaviour
     private float airControlMultiplier = 1f;
     private Vector3 swingWallNormal;
     private float ignoreGroundResponseUntil;
+    private float gravityScale = 1f;
 
     public Vector3 Velocity { get => velocity; set => velocity = value; }
     public bool GroundedState => !externalControl && controller != null && controller.isGrounded;
@@ -27,12 +29,14 @@ public sealed class PlayerMovement : MonoBehaviour
     public CharacterController Controller => controller;
     public Transform MovementCamera { get => movementCamera; set => movementCamera = value; }
     public float WalkSpeed => moveSpeed * speedMultiplier;
+    public float GravityScale => gravityScale;
 
     private void Awake()
     {
         controller = GetComponent<CharacterController>();
         input = GetComponent<IInputProvider>();
         grappleSystem = GetComponent<GrappleSystem>();
+        airDash = GetComponent<AirDash>();
         if (movementCamera == null && Camera.main != null) movementCamera = Camera.main.transform;
         if (input == null) { enabled = false; return; }
     }
@@ -54,13 +58,13 @@ public sealed class PlayerMovement : MonoBehaviour
             if (horizontal.magnitude > WalkSpeed + 0.01f)
                 horizontal = Vector3.MoveTowards(horizontal, Vector3.ClampMagnitude(horizontal, WalkSpeed), groundFriction * dt);
             else horizontal = desired;
-            if (input.JumpPressed && !input.GrappleHeld && (grappleSystem == null || !grappleSystem.ShouldSuppressJump)) velocity.y = Mathf.Sqrt(jumpHeight * -2f * gravity);
+            if (input.JumpPressed && (airDash == null || !airDash.ConsumeJumpThisFrame) && !input.GrappleHeld && (grappleSystem == null || !grappleSystem.ShouldSuppressJump)) velocity.y = Mathf.Sqrt(jumpHeight * -2f * gravity);
         }
         else
         {
             horizontal *= Mathf.Max(0f, 1f - airDrag * airDragMultiplier * dt);
             if (desired.sqrMagnitude > 0f) horizontal += Vector3.ClampMagnitude(desired.normalized * airControlAccel * airControlMultiplier * dt, airControlAccel * airControlMultiplier * dt);
-            velocity.y += gravity * dt;
+            velocity.y += gravity * gravityScale * dt;
         }
         velocity.x = horizontal.x; velocity.z = horizontal.z;
         CollisionFlags flags = controller.Move(velocity * dt);
@@ -72,6 +76,7 @@ public sealed class PlayerMovement : MonoBehaviour
     public void SuppressGroundResponse(float seconds) => ignoreGroundResponseUntil = Mathf.Max(ignoreGroundResponseUntil, Time.time + Mathf.Max(0f, seconds));
     public void SetAirDragMultiplier(float multiplier) => airDragMultiplier = Mathf.Max(0f, multiplier);
     public void SetAirControlMultiplier(float multiplier) => airControlMultiplier = Mathf.Max(0f, multiplier);
+    public void SetGravityScale(float multiplier) => gravityScale = Mathf.Max(0f, multiplier);
     public void MoveExternal(Vector3 displacement)
     {
         if (externalControl && controller != null && Time.timeScale > 0f)

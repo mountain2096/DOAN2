@@ -135,7 +135,8 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 1  - component: {fileID: 212362201}
+
 --- !u!114 &212362200
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1855,6 +1856,9 @@ GameObject:
   - component: {fileID: 989821999}
   - component: {fileID: 989821996}
   - component: {fileID: 989822002}
+  - component: {fileID: 1000000002}
+  - component: {fileID: 1000000000}
+  - component: {fileID: 1000000001}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -1922,8 +1926,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GrappleSystem
   swing:
-    maxRange: 40
-    hookSpeed: 110
+    maxHookRange: 50
+    hookFlightSpeed: 140
     minFlightTime: 0.06
     retractSpeed: 160
     swingGravityMultiplier: 1
@@ -4259,3 +4263,88 @@ SceneRoots:
   - {fileID: 774871264}
   - {fileID: 212362201}
   - {fileID: 1475661056}
+
+--- !u!114 &1000000002
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 989821994}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 71c1351b7424455c8c2741c100519cd8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AirDash
+  dashEnabled: 1
+  dashKey: space
+  doubleTapWindow: 0.3
+  dashSpeed: 38
+  dashImpulse: 14
+  maxDashSpeed: 50
+  dashKeepSideways: 0.3
+  dashDuration: 0.25
+  dashGravityScale: 0.2
+  gravityRestoreDuration: 0.2
+  dashCooldown: 0.4
+  dashGasCost: 25
+  dashRaisesCap: 1
+  dashHiss: {fileID: 0}
+  dashFovKick: 8
+  dashShakeAmount: 0.08
+  dashShakeDuration: 0.12
+  enableBackBurst: 1
+  backDashKey: 43
+  backDoubleTapWindow: 0.3
+  backUseAimPitch: 0
+  backDashSpeed: 32
+  backDashImpulse: 12
+  maxBackDashSpeed: 45
+  backDashKeepSideways: 0.3
+  backDashDuration: 0.2
+  backDashGravityScale: 0.3
+  backDashGasCost: 20
+  backDashHiss: {fileID: 0}
+  backDashFovKick: 5
+
+--- !u!114 &1000000000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 989821994}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 86edb3b24c404b3aa1af5f30a6252381, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GasTank
+  maxGas: 100
+  gas: 100
+  regenPerSecond: 12
+  regenDelay: 1
+  groundRegenMultiplier: 3
+  zeroGasLockout: 0.6
+
+--- !u!114 &1000000001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 989821994}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b32a0edfe68247c6a783479dd91da351, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GasThruster
+  thrusterEnabled: 1
+  thrustKey: leftShift
+  thrustAcceleration: 22
+  maxThrustSpeed: 50
+  rampUpTime: 0.15
+  drainPerSecond: 30
+  thrustRaisesCap: 1
+  fovBoost: 3
+  thrustLoop: {fileID: 0}
+

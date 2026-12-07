@@ -272,7 +272,7 @@ public static partial class CreateTestArena
                 Bounds b = c.bounds;
                 Vector3 target = new Vector3(Mathf.Clamp(x, b.min.x, b.max.x), Mathf.Min(b.max.y - 0.1f, origin.y + 60f), Mathf.Clamp(z, b.min.z, b.max.z));
                 Vector3 delta = target - origin;
-                if (delta.y < 15f || delta.magnitude > 40f) continue;
+                if (delta.y < 15f || delta.magnitude > GrappleSystem.DefaultMaxHookRange) continue;
                 if (Physics.Raycast(origin, delta.normalized, out RaycastHit hit, delta.magnitude + 0.2f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) && hit.collider.gameObject.isStatic)
                     found = true;
             }

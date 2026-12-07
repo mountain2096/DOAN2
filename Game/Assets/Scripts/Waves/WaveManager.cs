@@ -16,6 +16,7 @@ public sealed class WaveManager : MonoBehaviour
     [SerializeField] private WaveConfig waveConfig;
     [SerializeField] private Transform playerTransform;
     [SerializeField] private Health playerHealth;
+    [SerializeField] private Transform[] spawnPoints = Array.Empty<Transform>();
 
     // PROVISIONAL test value; auto-start behavior is for prototype testing.
     [SerializeField] private bool autoStart = true;
@@ -108,6 +109,11 @@ public sealed class WaveManager : MonoBehaviour
         minSpawnDistance = Mathf.Max(0.5f, minimum);
         maxSpawnDistance = Mathf.Max(minSpawnDistance, maximum);
         useCustomSpawnDistanceBand = true;
+    }
+
+    public void SetSpawnPoints(Transform[] points)
+    {
+        spawnPoints = points ?? Array.Empty<Transform>();
     }
 
     private void Awake()
@@ -385,6 +391,18 @@ public sealed class WaveManager : MonoBehaviour
         }
 
         bool hasNavMesh = NavMesh.CalculateTriangulation().vertices.Length > 0;
+        if (hasNavMesh && spawnPoints != null && spawnPoints.Length > 0)
+        {
+            for (int attempt = 0; attempt < maxSpawnPositionAttempts; attempt++)
+            {
+                Transform spawn = spawnPoints[UnityEngine.Random.Range(0, spawnPoints.Length)];
+                if (spawn == null || !NavMesh.SamplePosition(spawn.position, out NavMeshHit spawnHit, 12f, NavMesh.AllAreas)) continue;
+                Vector3 spawnCandidate = spawnHit.position + Vector3.up * spawnGroundOffset;
+                if (Physics.CheckSphere(spawnCandidate, spawnOverlapRadius, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) continue;
+                position = spawnCandidate;
+                return true;
+            }
+        }
         float minDist = hasNavMesh && !useCustomSpawnDistanceBand ? 25f : Mathf.Min(minSpawnDistance, maxSpawnDistance);
         float maxDist = hasNavMesh && !useCustomSpawnDistanceBand ? 45f : Mathf.Max(minSpawnDistance, maxSpawnDistance);
 

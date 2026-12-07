@@ -5,6 +5,7 @@ using DoAn2.Visual.Editor;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using Unity.AI.Navigation;
 using UnityEngine.AI;
@@ -30,18 +31,20 @@ public static partial class CreateTestArena
     {
         bool swingArena = sceneType == 1;
         bool ruinedCity = sceneType == 2;
+        bool pillarField = sceneType == 3;
         if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
         {
             return;
         }
 
         string previousScenePath = SceneManager.GetActiveScene().path;
-        string outputPath = ruinedCity ? RuinedCityScenePath : swingArena ? "Assets/Scenes/SwingArena.unity" : ScenePath;
+        string outputPath = pillarField ? PillarFieldScenePath : ruinedCity ? RuinedCityScenePath : swingArena ? "Assets/Scenes/SwingArena.unity" : ScenePath;
         try
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
             if (ruinedCity) CreateRuinedCityGeometry();
+            else if (pillarField) CreatePillarFieldGeometry();
             else if (swingArena) CreateSwingArenaGeometry();
             else
             {
@@ -54,12 +57,18 @@ public static partial class CreateTestArena
                 CreateGrappleTestCases();
             }
 
+            if (pillarField)
+            {
+                EditorSceneManager.MarkSceneDirty(scene);
+                EditorSceneManager.SaveScene(scene, outputPath);
+            }
+
             GameObject lightObject = new GameObject("Directional Light", typeof(Light));
             Light light = lightObject.GetComponent<Light>();
             light.type = LightType.Directional;
             light.color = Hex("#D9C9A3");
             light.intensity = 1.1f;
-            if (ruinedCity) light.shadows = LightShadows.None;
+            if (ruinedCity || pillarField) light.shadows = LightShadows.None;
             lightObject.transform.rotation = Quaternion.Euler(42f, -35f, 0f);
 
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
@@ -76,97 +85,18 @@ public static partial class CreateTestArena
 
             if (swingArena) CreateSwingNavMesh();
             if (ruinedCity) CreateRuinedCityNavMesh();
-
-            GameObject player = new GameObject("Player", typeof(CharacterController), typeof(KeyboardMouseInput), typeof(PlayerMovement));
-            player.transform.position = ruinedCity || swingArena ? new Vector3(0f, 0.1f, -22f) : new Vector3(0f, 1f, 0f);
-
-            CharacterController characterController = player.GetComponent<CharacterController>();
-            characterController.height = 1.8f;
-            characterController.radius = 0.4f;
-            characterController.center = new Vector3(0f, 0.9f, 0f);
-
-            GameObject cameraObject = new GameObject("Main Camera", typeof(Camera), typeof(AudioListener));
-            cameraObject.tag = "MainCamera";
-            Camera mainCam = cameraObject.GetComponent<Camera>();
-            mainCam.farClipPlane = 650f;
-            mainCam.clearFlags = CameraClearFlags.SolidColor;
-            mainCam.backgroundColor = Hex("#4A5060");
-            cameraObject.transform.SetParent(player.transform, false);
-            cameraObject.transform.localPosition = new Vector3(0f, 1.6f, 0f);
-            cameraObject.transform.localRotation = Quaternion.identity;
-            CameraController cameraController = cameraObject.AddComponent<CameraController>();
-            cameraController.PlayerBody = player.transform;
-            player.GetComponent<PlayerMovement>().MovementCamera = cameraObject.transform;
-            cameraObject.AddComponent<PixelRenderController>();
-            Transform rightHandMuzzle = CreateHandsRig(cameraObject.transform);
-            Transform leftHandMuzzle = cameraObject.transform.Find("HandsRig/LeftHandSlot/LeftHand/LeftWristHookAnchor");
-            GrappleSystem grappleSystem = player.AddComponent<GrappleSystem>();
-            grappleSystem.PlayerCamera = cameraObject.GetComponent<Camera>();
-            grappleSystem.Muzzle = leftHandMuzzle;
-            GrappleRopeVisual ropeVisual = player.AddComponent<GrappleRopeVisual>();
-            SerializedObject ropeSerialized = new SerializedObject(ropeVisual);
-            ropeSerialized.FindProperty("grapple").objectReferenceValue = grappleSystem;
-            ropeSerialized.FindProperty("muzzle").objectReferenceValue = leftHandMuzzle;
-            ropeSerialized.ApplyModifiedPropertiesWithoutUndo();
-            cameraObject.AddComponent<SpeedFovEffect>();
-
-            EnergyBeamData beamData = GetOrCreateEnergyBeamData();
-            Material beamMaterial = GetOrCreateEnergyBeamMaterial();
-
-            EnergyBeamAbility beamAbility = player.AddComponent<EnergyBeamAbility>();
-            beamAbility.Data = beamData;
-
-            AbilitySystem abilitySystem = player.AddComponent<AbilitySystem>();
-            abilitySystem.PlayerCamera = cameraObject.GetComponent<Camera>();
-
-            EnergyBeamVisual beamVisual = player.AddComponent<EnergyBeamVisual>();
-            beamVisual.AbilitySystemRef = abilitySystem;
-            beamVisual.MuzzleTransform = rightHandMuzzle;
-            beamVisual.BeamMaterial = beamMaterial;
-
-            Health playerHealth = player.AddComponent<Health>();
-            playerHealth.MaxHealth = 100f;
-
-            player.AddComponent<ExperienceSystem>();
-            player.AddComponent<LevelSystem>();
-            UpgradeSystem upgradeSystem = player.AddComponent<UpgradeSystem>();
-            upgradeSystem.SetUpgradePool(CreateOrUpdateTestUpgrades());
-
-            ExpOrb expOrbPrefab = CreateOrUpdateExpOrbPrefab();
-            GameObject enemyPrefab = CreateOrUpdateEnemyPrefab(expOrbPrefab);
-            CreateCombatTestCases(enemyPrefab);
-
-            WaveConfig waveConfig = CreateOrUpdateTestWaveConfig(enemyPrefab.GetComponent<EnemyController>());
-            GameObject waveManagerObject = new GameObject("WaveManager");
-            WaveManager waveManager = waveManagerObject.AddComponent<WaveManager>();
-            waveManager.Configure(waveConfig, player.transform, playerHealth);
-            if (ruinedCity) waveManager.SetSpawnDistanceBand(35f, 70f);
-
-            DebugCombatTools debugCombat = player.AddComponent<DebugCombatTools>();
-            debugCombat.PlayerCamera = cameraObject.GetComponent<Camera>();
-            debugCombat.EnemyPrefab = enemyPrefab;
-
-            GameObject existingHud = GameObject.Find("HUD");
-            if (existingHud != null)
+            if (pillarField)
             {
-                Object.DestroyImmediate(existingHud);
+                EditorSceneManager.MarkSceneDirty(scene);
+                EditorSceneManager.SaveScene(scene, outputPath);
+                CreatePillarFieldNavMesh();
+                EditorSceneManager.MarkSceneDirty(scene);
+                EditorSceneManager.SaveScene(scene, outputPath);
             }
 
-            GameObject hudObject = new GameObject("HUD");
-            HudController hud = hudObject.AddComponent<HudController>();
-            hud.Configure(
-                playerHealth,
-                player.GetComponent<ExperienceSystem>(),
-                player.GetComponent<LevelSystem>(),
-                waveManager,
-                player.GetComponent<GrappleSystem>(),
-                player.GetComponent<UpgradeSystem>(),
-                cameraObject.GetComponent<Camera>());
-            hud.AbilitySystemRef = abilitySystem;
-
-            GameObject spawnMarker = new GameObject("PlayerSpawnPoint");
-            spawnMarker.transform.position = player.transform.position;
-            debugCombat.SpawnPoint = spawnMarker.transform;
+            Vector3 spawnPos = ruinedCity || swingArena || pillarField ? new Vector3(0f, 0.1f, pillarField ? 0f : -22f) : new Vector3(0f, 1f, 0f);
+            Transform[] enemySpawns = ruinedCity ? FindRuinedCitySpawnTransforms() : null;
+            GameplayRigBuilder.BuildGameplayRig(spawnPos, Quaternion.identity, enemySpawns, pillarField ? 600f : 650f, Hex("#4A5060"));
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, outputPath);
             AssetDatabase.SaveAssets();
@@ -177,6 +107,12 @@ public static partial class CreateTestArena
                 cityTimer.Stop();
                 Debug.Log($"RuinedCity generated | seed={citySeed} | buildings={cityBuildingCount} | estimatedRenderBatches={cityRenderBatches} | shadows=off | lights=1 directional, 0 per-building | colliders={cityColliderCount} | hookCoverage={cityCoverage:P1} | generation={cityTimer.ElapsedMilliseconds}ms");
             }
+            if (pillarField)
+            {
+                EnsureBuildSettingsScene(outputPath);
+                EnsureBuildSettingsScene("Assets/Scenes/SwingArena.unity");
+                Debug.Log(PillarFieldReport());
+            }
             EditorSceneManager.OpenScene(outputPath, OpenSceneMode.Single);
         }
         catch
@@ -186,6 +122,18 @@ public static partial class CreateTestArena
             throw;
         }
     }
+
+
+    private static Transform[] FindRuinedCitySpawnTransforms()
+    {
+        GameObject spawnObject = GameObject.Find("RuinedCitySpawnPoints");
+        if (spawnObject == null) return null;
+        List<Transform> points = new List<Transform>();
+        foreach (Transform child in spawnObject.transform) points.Add(child);
+        return points.ToArray();
+    }
+
+    internal static void CreateCombatTestCasesForGameplay(GameObject enemyPrefab) => CreateCombatTestCases(enemyPrefab);
 
     private static void EnsureBuildSettingsScene(string scenePath)
     {
@@ -279,7 +227,7 @@ public static partial class CreateTestArena
 
     private static void CreateBoundary(string name, Vector3 center, Vector3 size) { GameObject go=new GameObject(name); go.transform.position=center; go.AddComponent<BoxCollider>().size=size; }
 
-    private static Transform CreateHandsRig(Transform cameraTransform)
+    internal static Transform CreateHandsRigForGameplay(Transform cameraTransform)
     {
         if (!AssetDatabase.IsValidFolder(MaterialFolder))
         {
@@ -332,7 +280,7 @@ public static partial class CreateTestArena
         return rightBeamMuzzle.transform;
     }
 
-    private static EnergyBeamData GetOrCreateEnergyBeamData()
+    internal static EnergyBeamData GetOrCreateEnergyBeamDataForGameplay()
     {
         const string dataFolder = "Assets/Data";
         const string abilitiesFolder = "Assets/Data/Abilities";
@@ -358,7 +306,7 @@ public static partial class CreateTestArena
         return created;
     }
 
-    private static Material GetOrCreateEnergyBeamMaterial()
+    internal static Material GetOrCreateEnergyBeamMaterialForGameplay()
     {
         if (!AssetDatabase.IsValidFolder(MaterialFolder))
         {
@@ -583,7 +531,7 @@ public static partial class CreateTestArena
         return material;
     }
 
-    private static GameObject CreateOrUpdateEnemyPrefab(ExpOrb expOrbPrefab)
+    internal static GameObject CreateOrUpdateEnemyPrefabForGameplay(ExpOrb expOrbPrefab)
     {
         if (!AssetDatabase.IsValidFolder(PrefabFolder))
         {
@@ -621,7 +569,7 @@ public static partial class CreateTestArena
         return prefab;
     }
 
-    private static ExpOrb CreateOrUpdateExpOrbPrefab()
+    internal static ExpOrb CreateOrUpdateExpOrbPrefabForGameplay()
     {
         if (!AssetDatabase.IsValidFolder(PrefabFolder))
         {
@@ -651,7 +599,7 @@ public static partial class CreateTestArena
         return prefab.GetComponent<ExpOrb>();
     }
 
-    private static List<UpgradeData> CreateOrUpdateTestUpgrades()
+    internal static List<UpgradeData> CreateOrUpdateTestUpgradesForGameplay()
     {
         if (!AssetDatabase.IsValidFolder("Assets/Data"))
         {
@@ -733,7 +681,7 @@ public static partial class CreateTestArena
         part.GetComponent<Renderer>().sharedMaterial = mat;
     }
 
-    private static WaveConfig CreateOrUpdateTestWaveConfig(EnemyController enemyPrefab)
+    internal static WaveConfig CreateOrUpdateTestWaveConfigForGameplay(EnemyController enemyPrefab)
     {
         if (!AssetDatabase.IsValidFolder("Assets/Data"))
         {
