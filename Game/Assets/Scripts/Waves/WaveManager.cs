@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.AI;
 
 public enum WaveState
 {
@@ -36,6 +37,7 @@ public sealed class WaveManager : MonoBehaviour
     [SerializeField, Min(2f)] private float spawnRaycastDistance = 40f;
     // PROVISIONAL test value; vertical offset above ground hit point.
     [SerializeField, Min(0f)] private float spawnGroundOffset = 1f;
+    private bool useCustomSpawnDistanceBand;
     // PROVISIONAL test value; minimum seconds between repeated spawn-failure warnings.
     [SerializeField, Min(0.5f)] private float spawnWarningThrottleSeconds = 3f;
 
@@ -99,6 +101,13 @@ public sealed class WaveManager : MonoBehaviour
         waveConfig = config;
         playerTransform = player;
         playerHealth = health != null ? health : (player != null ? player.GetComponent<Health>() : null);
+    }
+
+    public void SetSpawnDistanceBand(float minimum, float maximum)
+    {
+        minSpawnDistance = Mathf.Max(0.5f, minimum);
+        maxSpawnDistance = Mathf.Max(minSpawnDistance, maximum);
+        useCustomSpawnDistanceBand = true;
     }
 
     private void Awake()
@@ -375,30 +384,35 @@ public sealed class WaveManager : MonoBehaviour
             return false;
         }
 
-        float minDist = Mathf.Min(minSpawnDistance, maxSpawnDistance);
-        float maxDist = Mathf.Max(minSpawnDistance, maxSpawnDistance);
+        bool hasNavMesh = NavMesh.CalculateTriangulation().vertices.Length > 0;
+        float minDist = hasNavMesh && !useCustomSpawnDistanceBand ? 25f : Mathf.Min(minSpawnDistance, maxSpawnDistance);
+        float maxDist = hasNavMesh && !useCustomSpawnDistanceBand ? 45f : Mathf.Max(minSpawnDistance, maxSpawnDistance);
 
         for (int attempt = 0; attempt < maxSpawnPositionAttempts; attempt++)
         {
             float angle = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
             float distance = UnityEngine.Random.Range(minDist, maxDist);
-            Vector3 horizontalOffset = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * distance;
-            Vector3 rayOrigin = new Vector3(
-                playerTransform.position.x + horizontalOffset.x,
-                playerTransform.position.y + spawnRaycastHeight,
-                playerTransform.position.z + horizontalOffset.z);
-
-            if (!Physics.Raycast(rayOrigin, Vector3.down, out RaycastHit hit, spawnRaycastDistance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            Vector3 offset = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * distance;
+            Vector3 candidate;
+            if (hasNavMesh)
             {
-                continue;
+                Vector3 query = playerTransform.position + offset;
+                float sampleRadius = useCustomSpawnDistanceBand ? 16f : 120f;
+                if (!NavMesh.SamplePosition(query, out NavMeshHit navHit, sampleRadius, NavMesh.AllAreas)) continue;
+                candidate = navHit.position + Vector3.up * spawnGroundOffset;
+                float playerDistance = Vector3.Distance(candidate, playerTransform.position);
+                if (!useCustomSpawnDistanceBand && (candidate.y > 13f || Mathf.Abs(candidate.x) > 66f || Mathf.Abs(candidate.z) > 66f)) continue;
+                if (playerDistance < minDist || playerDistance > maxDist) continue;
             }
-
-            Vector3 candidate = hit.point + Vector3.up * spawnGroundOffset;
-            if (Physics.CheckSphere(candidate, spawnOverlapRadius, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            else
             {
-                continue;
+                Vector3 rayOrigin = new Vector3(playerTransform.position.x + offset.x,
+                    playerTransform.position.y + spawnRaycastHeight, playerTransform.position.z + offset.z);
+                if (!Physics.Raycast(rayOrigin, Vector3.down, out RaycastHit hit, spawnRaycastDistance,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) continue;
+                candidate = hit.point + Vector3.up * spawnGroundOffset;
             }
-
+            if (Physics.CheckSphere(candidate, spawnOverlapRadius, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) continue;
             position = candidate;
             return true;
         }

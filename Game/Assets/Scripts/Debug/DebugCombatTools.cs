@@ -23,6 +23,12 @@ public sealed class DebugCombatTools : MonoBehaviour
     private PixelRenderController pixelRenderController;
     // Temporary V3 debug reference for toggling foreground hands visibility.
     private HandsRig handsRig;
+    [SerializeField] private Transform spawnPoint;
+    private PlayerMovement playerMovement;
+    private GrappleSystem grappleSystem;
+    private float debugReadoutTimer;
+    private string speedReadout = "Speed: 0.0 m/s";
+    private string grappleReadout = "Rope: 0.0 m | Ready";
     // TEMP V5 debug toggle so the HUD can be inspected cleanly.
     private bool showDebugGui = true;
     private int resolutionPresetIndex = 2;
@@ -40,6 +46,8 @@ public sealed class DebugCombatTools : MonoBehaviour
         set => playerCamera = value;
     }
 
+    public Transform SpawnPoint { get => spawnPoint; set => spawnPoint = value; }
+
     public GameObject EnemyPrefab
     {
         get => enemyPrefab;
@@ -49,6 +57,9 @@ public sealed class DebugCombatTools : MonoBehaviour
     private void Awake()
     {
         playerHealth = GetComponent<Health>();
+        playerMovement = GetComponent<PlayerMovement>();
+        grappleSystem = GetComponent<GrappleSystem>();
+        if (grappleSystem != null) grappleSystem.DebugOverlay = showDebugGui;
         playerExp = GetComponent<ExperienceSystem>();
         playerLevel = GetComponent<LevelSystem>();
         if (playerCamera == null)
@@ -86,9 +97,29 @@ public sealed class DebugCombatTools : MonoBehaviour
             return;
         }
 
+        if (keyboard.yKey.wasPressedThisFrame)
+        {
+            if (grappleSystem != null) grappleSystem.ResetForRespawn();
+            CharacterController controller = GetComponent<CharacterController>();
+            if (controller != null) controller.enabled = false;
+            transform.position = spawnPoint != null ? spawnPoint.position : new Vector3(0f, 1f, 0f);
+            if (controller != null) controller.enabled = true;
+            if (playerMovement != null) playerMovement.Velocity = Vector3.zero;
+        }
+
+        debugReadoutTimer -= Time.unscaledDeltaTime;
+        if (debugReadoutTimer <= 0f)
+        {
+            float speed = playerMovement != null ? playerMovement.Velocity.magnitude : 0f;
+            speedReadout = grappleSystem != null ? $"Speed: {speed:0.0} / {grappleSystem.MaxSpeed:0.0} m/s cap" : $"Speed: {speed:0.0} m/s";
+            grappleReadout = grappleSystem != null ? $"Rope: {grappleSystem.RopeLength:0.0} m | {grappleSystem.State} | Hook: {grappleSystem.HookDistance:0.0} m ETA: {grappleSystem.FlightEtaMs:0} ms | {(grappleSystem.IsPulling ? $"PULL {grappleSystem.InwardSpeed:0.0} m/s | A/D {grappleSystem.PullInput:+0.00;-0.00;0.00} | pull angle {grappleSystem.PullDirectionAngle:0.0}°" : "")} | CD: {grappleSystem.CooldownRemaining:0.00}s | {grappleSystem.FailureStatus}" : "Grapple: N/A";
+            debugReadoutTimer = 0.15f;
+        }
+
         if (keyboard.f3Key.wasPressedThisFrame)
         {
             showDebugGui = !showDebugGui;
+            if (grappleSystem != null) grappleSystem.DebugOverlay = showDebugGui;
         }
 
         if (keyboard.hKey.wasPressedThisFrame)
@@ -157,6 +188,7 @@ public sealed class DebugCombatTools : MonoBehaviour
 
     private void HandlePlayerDied(DamageInfo info)
     {
+        if (grappleSystem != null) grappleSystem.ResetForRespawn();
         string sourceName = info.source != null ? info.source.name : "Unknown";
         lastDamageSummary = $"DIED ({info.amount} from {sourceName})";
         Debug.Log($"Player died! Killed by {sourceName}.", this);
@@ -169,7 +201,7 @@ public sealed class DebugCombatTools : MonoBehaviour
             return;
         }
 
-        GUI.Box(new Rect(10f, 10f, 510f, 118f), "Debug Combat (TEMP - F3 to hide)");
+        GUI.Box(new Rect(10f, 10f, 900f, 180f), "Debug Combat (TEMP - F3 to hide)");
         GUI.Label(new Rect(20f, 32f, 480f, 20f), $"Last Damage: {lastDamageSummary}  |  Dead: {playerHealth.IsDead}");
 
         string pixelText = pixelRenderController != null
@@ -181,6 +213,12 @@ public sealed class DebugCombatTools : MonoBehaviour
             ? $"Hands (TEMP): {(handsRig.IsVisible ? "ON" : "OFF")}"
             : "Hands (TEMP): N/A";
         GUI.Label(new Rect(20f, 72f, 480f, 20f), handsText);
-        GUI.Label(new Rect(20f, 92f, 480f, 20f), "Keys: [H] Self-Dmg [T] Enemy [G] +EXP [N] Skip [K] Kill [P] Pixel [O] Res [J] Hands [F3] Debug");
+        GUI.Label(new Rect(20f, 92f, 860f, 20f), speedReadout + " | " + grappleReadout);
+        GUI.Label(new Rect(20f, 112f, 860f, 20f), "TEMP [Y] Return to spawn | Keys: H Damage, T Enemy, G EXP, N Wave, K Kill, P Pixel, O Resolution, J Hands, F3 Debug");
+        Vector3 world = transform.position;
+        int chunkX = Mathf.FloorToInt((world.x + 128f) / 64f);
+        int chunkZ = Mathf.FloorToInt((world.z + 128f) / 64f);
+        GUI.Label(new Rect(20f, 132f, 860f, 20f), $"World: {world.x:0.0}, {world.y:0.0}, {world.z:0.0} | Chunk: {chunkX}, {chunkZ}");
+        if (grappleSystem != null) GUI.Label(new Rect(500f, 32f, 360f, 20f), "F3 aim marker: " + (grappleSystem.DebugOverlay ? "ON" : "OFF"));
     }
 }
